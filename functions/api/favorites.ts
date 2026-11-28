@@ -3,7 +3,7 @@ import { Env, json, fail, body, str, needUser } from '../_lib/core';
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const a = await needUser(env, request); if (a.res) return a.res;
   const { results } = await env.DB.prepare(`SELECT p.slug,p.title,p.price_minor,p.currency,r.name AS region,
-    COALESCE((SELECT url FROM property_photos WHERE property_id=p.id ORDER BY is_cover DESC,sort_order LIMIT 1),'') AS cover
+    COALESCE((SELECT COALESCE(url,'/img/'||r2_key) FROM property_photos WHERE property_id=p.id ORDER BY is_cover DESC,sort_order LIMIT 1),'') AS cover
     FROM favorites f JOIN properties p ON p.id=f.property_id JOIN regions r ON r.id=p.region_id
     WHERE f.user_id=? AND p.deleted_at IS NULL ORDER BY f.created_at DESC`).bind(a.user.id).all();
   return json({ favorites: results });

@@ -20,13 +20,13 @@ Object.keys(keep).forEach(k=>{if(flt.elements[k])flt.elements[k].value=keep[k]})
 flt.addEventListener("input",e=>{const n=e.target.name;if(!n)return;st[n]=e.target.value;if(n=="in"&&st.in){flt.elements.out.min=st.in;if(st.out&&st.out<=st.in){st.out="";flt.elements.out.value=""}}later()})}
 const ftg=$("#ftg");ftg.onclick=()=>flt.classList.toggle("o");
 function sync(){const n=["q","region","type","guests","min","max","in","out"].filter(k=>st[k]).length;$("#fcn").textContent=n?"("+n+")":"";const q=new URLSearchParams();Object.entries(st).forEach(([k,v])=>{if(v&&!(k=="sort"&&v=="recommended"))q.set(k,v)});history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:""))}
-const later=()=>{clearTimeout(timer);timer=setTimeout(()=>run(true),300)};
+let interacted=false;const later=()=>{interacted=true;clearTimeout(timer);timer=setTimeout(()=>run(true),300)};
 const card=(it,c)=>`<div class="cd" data-s="${esc(it.slug)}" style="--c:${c%4}"><div class="im" style="${it.cover?`background-image:url(${esc(it.cover)})`:""}"></div><div class="pr">${fmt(it.price_minor)}<em>/ніч</em></div><button class="hb${favs.has(it.slug)?" l":""}" type="button" aria-label="В обране">${heart}</button><button class="bi" type="button" aria-label="Забронювати">${cal}</button><div class="ci"><b>${esc(it.title)}</b><div>${esc(it.region)}<span class="kk">, Карпати · ${esc(TY[it.type]||it.type)}</span></div><div>${it.rating_count?`<span class="stars">★★★★★</span>${String(it.rating_avg).replace(".",",")}`:"Ще без відгуків"}<span class="kk"> · до ${it.max_guests} гост.</span></div></div></div>`;
 async function run(reset){const my=++seq;if(reset){offset=0;sync();if(!loaded)res.innerHTML='<div class="sk"></div>'.repeat(8)}
 const q=new URLSearchParams();Object.entries(st).forEach(([k,v])=>{if(v)q.set(k,v)});q.set("limit",L);q.set("offset",offset);
 let j;try{const r=await fetch("/api/properties?"+q);if(!r.ok)throw 0;j=await r.json()}catch(e){if(my==seq){cnt.textContent="";res.innerHTML='<div class="emp"><p>Не вдалося завантажити каталог. Запустіть проєкт через npm run dev або відкрийте розгорнуту версію.</p></div>'}return}
 if(my!=seq)return;if(!loaded){loaded=true;form(j.regions,j.types)}
-total=j.total;cnt.textContent=total?`Знайдено: ${total}`:"";
+total=j.total;if(reset&&window.Track&&(interacted||["q","region","type","guests","min","max","in","out"].some(k=>st[k])))Track("search",{meta:{q:st.q,region:st.region,type:st.type,guests:+st.guests||0,dates:st.in&&st.out?1:0,n:j.total}});cnt.textContent=total?`Знайдено: ${total}`:"";
 const html=j.items.map((it,k)=>card(it,k)).join("");
 if(reset)res.innerHTML=html||'<div class="emp"><p>Нічого не знайдено. Спробуйте змінити фільтри.</p><button class="sa" id="rst">Скинути фільтри</button></div>';else res.insertAdjacentHTML("beforeend",html);
 offset+=j.items.length;more.hidden=offset>=total;requestAnimationFrame(()=>res.querySelectorAll(".cd:not(.v)").forEach(e=>e.classList.add("v")));

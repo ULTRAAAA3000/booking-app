@@ -11,3 +11,8 @@ migrations_dir = "migrations"
 # Антибот (Cloudflare Turnstile): публічний ключ віджета. Секретний ключ додається окремо як Secret (TURNSTILE_SECRET).
 # [vars]
 # TURNSTILE_SITE_KEY = "ВАШ_SITE_KEY"
+
+# R2 для фото осель (адмінка): створіть бакет `npx wrangler r2 bucket create booking-app-images` і розкоментуйте.
+# [[r2_buckets]]
+# binding = "IMAGES"
+# bucket_name = "booking-app-images"

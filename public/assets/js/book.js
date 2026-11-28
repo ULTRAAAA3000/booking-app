@@ -22,7 +22,7 @@ $("#bsub").disabled=bad||busy}
 async function check(){const a=val("in"),o=val("out");if(!a||!o){av=null;sum();return}
 av=await api(`availability?slug=${encodeURIComponent(slug)}&in=${a}&out=${o}&guests=${val("guests")}`);sum()}
 const later=()=>{clearTimeout(timer);timer=setTimeout(check,250)};
-function render(p){prop=p;const g=Math.min(+P.get("guests")||2,p.max_guests),inp=(n,t,l,ex="")=>`<label class="afi"><small>${l}</small><input type="${t}" name="${n}" ${ex}></label>`;
+function render(p){prop=p;window.Track&&Track("book_start",{slug:p.slug});const g=Math.min(+P.get("guests")||2,p.max_guests),inp=(n,t,l,ex="")=>`<label class="afi"><small>${l}</small><input type="${t}" name="${n}" ${ex}></label>`;
 root.innerHTML=`<div class="bgr"><form class="bcard" id="bf" novalidate><div id="bnr" class="bnr"></div><h2 class="ser" style="font-size:26px;margin-bottom:18px">Дані бронювання</h2>
 <div class="b2">${inp("in","date","Заїзд",`min="${today}" value="${esc(P.get("in")||"")}"`)}${inp("out","date","Виїзд",`min="${today}" value="${esc(P.get("out")||"")}"`)}</div>
 <label class="afi"><small>Гості</small><select name="guests">${[...Array(p.max_guests)].map((_,i)=>`<option value="${i+1}"${i+1==g?" selected":""}>${i+1}</option>`).join("")}</select></label>
@@ -42,7 +42,7 @@ busy=true;$("#bsub").disabled=true;$("#bsub").textContent="Опрацьовує�
 const r=await api("bookings",{...d,...await gd.fields($("#bf"))});gd.reset();busy=false;$("#bsub").textContent="Підтвердити бронювання";
 if(!r.ok){er.textContent=ER[r.error]||"Щось пішло не так. Спробуйте ще раз.";if(r.error=="dates_unavailable")check();else sum();return}
 done(r.booking,r.mail?d.email:"")}
-function done(b,mail){root.innerHTML=`<div class="bok"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="38"/><path d="M26 43l11 11 21-23"/></svg><h2>Ваше замовлення прийнято</h2><p>Номер бронювання: <b>${esc(b.ref)}</b>. Збережіть його.${mail?` Підтвердження надіслано на <b>${esc(mail)}</b>.`:""}</p>
+function done(b,mail){window.Track&&Track("book_ok",{slug:b.slug});root.innerHTML=`<div class="bok"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="38"/><path d="M26 43l11 11 21-23"/></svg><h2>Ваше замовлення прийнято</h2><p>Номер бронювання: <b>${esc(b.ref)}</b>. Збережіть його.${mail?` Підтвердження надіслано на <b>${esc(mail)}</b>.`:""}</p>
 <div class="bx"><div class="brw"><span>Оселя</span>${esc(b.title)}</div><div class="brw"><span>Заїзд</span>${fd(b.check_in)}</div><div class="brw"><span>Виїзд</span>${fd(b.check_out)}</div><div class="brw"><span>Ночей / гостей</span>${b.nights} / ${b.guests}</div><div class="brw t"><span>Разом</span>${fmt(b.total_minor)}</div></div>
 <p style="font-size:13px;margin-bottom:22px">${b.account?"Бронювання збережено у вашому акаунті.":"Ви бронювали без акаунта, тож збережіть номер бронювання."} Оплата — наступним етапом.</p>
 <div class="acts"><a href="index.html" class="pr2">На головну</a>${b.account?'<button id="bmy">Мої бронювання</button>':""}</div></div>`;

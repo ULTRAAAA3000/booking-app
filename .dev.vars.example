@@ -15,3 +15,7 @@ SESSION_SECRET=замініть-на-довгий-випадковий-рядо�
 # PUBLIC_PHONE=
 # PUBLIC_TELEGRAM=@ваш_акаунт
 # PUBLIC_ADDRESS=
+# Адмінка: хеші генеруються командою `node scripts/hash-admin.mjs --totp` (див. docs/admin.md)
+# ADMIN_EMAIL_HASH=
+# ADMIN_PASSWORD_HASH=
+# ADMIN_TOTP_SECRET=

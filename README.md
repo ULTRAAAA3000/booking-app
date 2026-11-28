@@ -12,6 +12,7 @@
 ```
 public/            фронтенд (деплоїться як Pages)
   index.html       головна: хіро, пошук, «Рекомендовані оселі», сторінка оселі
+  admin/           адмінка (/admin): оселі, фото, користувачі, бронювання, відгуки, воронка, безпека
   stays.html       каталог з фільтрами (регіон, тип, гості, ціна, дати, сортування), адреса фільтрів у URL
   regions.html     «Куди поїхати»: 8 напрямків з описами, фільтр за інтересами, фото, кількість осель і ціна «від» з каталогу
   contacts.html    контакти й форма зв'язку (дані з змінних PUBLIC_*)
@@ -23,6 +24,7 @@ wrangler.toml      конфіг Cloudflare Pages (+ закоментований
 functions/         Cloudflare Pages Functions (TypeScript): /api/auth/*, /api/availability, /api/bookings
 workers/ical-sync/ Worker із cron для імпорту календарів booking.com
 docs/              інструкції (синхронізація з booking.com)
+scripts/           hash-admin.mjs (хеші для входу в адмінку)
 migrations/        схема бази D1
   0001_init.sql          користувачі, сесії, оселі, фото, броні, доступність, відгуки, обране, аудит
   0002_seed_demo.sql     8 демо-осель із лендингу
@@ -63,6 +65,10 @@ npm run db:migrate:remote    # база на Cloudflare
 | Метод | Шлях | Що робить |
 |---|---|---|
 | GET | `/api/config` | публічні налаштування для браузера (ключ Turnstile, Google, id бота Telegram, чи працює пошта, публічні контакти) |
+| GET | `/api/config` | публічні налаштування для браузера (ключ Turnstile) |
+| * | `/api/admin/*` | API адмінки (лише з сесією адміна), див. [`docs/admin.md`](docs/admin.md) |
+| POST | `/api/track` | події аналітики воронки (без cookie та IP) |
+| GET | `/img/properties/…` | фото осель із R2 |
 | GET | `/api/auth/me` | поточний користувач або `null` |
 | GET | `/api/auth/google/start?next=` | початок входу через Google (перенаправлення на Google) |
 | GET | `/api/auth/google/callback` | повернення з Google: перевірка state і токена, сесія, перенаправлення на `next` |
@@ -157,3 +163,5 @@ npm run db:migrate:remote    # база на Cloudflare
 - **Бронювання.** Після успішного бронювання гість отримує лист на e-mail із форми (номер, оселя, дати, сума); за наявності акаунта в листі є кнопка «Мої бронювання».
 - **Контакти.** Повідомлення з форми `/contacts.html` завжди зберігається в `contact_messages`, а якщо задано пошту, копія йде на `CONTACT_TO` з Reply-To відвідувача: відповісти можна кнопкою «Відповісти». Захист: приманка, час заповнення, ліміт 5 на годину, Turnstile. Переглянути повідомлення: `npx wrangler d1 execute booking-app --remote --command "SELECT created_at,name,email,topic,message FROM contact_messages ORDER BY created_at DESC LIMIT 20"`.
 - Користувачі Telegram не мають e-mail: листи підтвердження їм не надсилаються.
+## Адмінка
+Повна інструкція: [`docs/admin.md`](docs/admin.md). Коротко: `node scripts/hash-admin.mjs --totp` → три Secrets (`ADMIN_EMAIL_HASH`, `ADMIN_PASSWORD_HASH`, `ADMIN_TOTP_SECRET`) → бакет R2 і біндинг `IMAGES` → `npm run db:migrate:remote` → вхід на `/admin`.

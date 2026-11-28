@@ -1,4 +1,4 @@
-export interface Env { DB: D1Database; SESSION_SECRET: string; TURNSTILE_SECRET?: string; TURNSTILE_SITE_KEY?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; TELEGRAM_BOT_TOKEN?: string; RESEND_API_KEY?: string; MAIL_FROM?: string; CONTACT_TO?: string; PUBLIC_EMAIL?: string; PUBLIC_PHONE?: string; PUBLIC_TELEGRAM?: string; PUBLIC_ADDRESS?: string }
+export interface Env { DB: D1Database; SESSION_SECRET: string; TURNSTILE_SECRET?: string; TURNSTILE_SITE_KEY?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; TELEGRAM_BOT_TOKEN?: string; RESEND_API_KEY?: string; MAIL_FROM?: string; CONTACT_TO?: string; PUBLIC_EMAIL?: string; PUBLIC_PHONE?: string; PUBLIC_TELEGRAM?: string; PUBLIC_ADDRESS?: string; ADMIN_EMAIL_HASH?: string; ADMIN_PASSWORD_HASH?: string; ADMIN_TOTP_SECRET?: string; IMAGES?: R2Bucket }
 export interface User { id: string; name: string; email: string; role: string; verified: boolean }
 export interface Property { id: number; slug: string; title: string; region: string; cover: string; price_minor: number; currency: string; max_guests: number; min_nights: number; max_nights: number | null }
 
@@ -70,7 +70,7 @@ export const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s
 export const nights = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 export const getProperty = (env: Env, slug: string) =>
   env.DB.prepare(`SELECT p.id,p.slug,p.title,p.price_minor,p.currency,p.max_guests,p.min_nights,p.max_nights,r.name AS region,
-    COALESCE((SELECT url FROM property_photos WHERE property_id=p.id ORDER BY is_cover DESC,sort_order LIMIT 1),'') AS cover
+    COALESCE((SELECT COALESCE(url,'/img/'||r2_key) FROM property_photos WHERE property_id=p.id ORDER BY is_cover DESC,sort_order LIMIT 1),'') AS cover
     FROM properties p JOIN regions r ON r.id=p.region_id WHERE p.slug=? AND p.is_published=1 AND p.deleted_at IS NULL`).bind(slug).first<Property>();
 export function checkStay(p: Property, a: string, b: string, guests: number): string | null {
   if (!isDate(a) || !isDate(b) || b <= a) return 'invalid_dates';
@@ -95,4 +95,15 @@ export async function needUser(env: Env, req: Request, mutating = false): Promis
   if (mutating && !sameOrigin(req)) return { res: fail('forbidden', 403) };
   const user = await currentUser(env, req);
   return user ? { user } : { res: fail('unauthorized', 401) };
+}
+
+// Пошук без урахування регістру для кирилиці: LIKE в SQLite нечутливий до регістру лише для ASCII,
+// тому перевіряємо кілька варіантів написання (як є, малі, великі, з великої літери, кожне слово з великої).
+export function likeSql(cols: string[], input: string): { sql: string; vals: string[] } | null {
+  const t = input.trim().slice(0, 60).replace(/[%_\\]/g, ' ').trim();
+  if (!t) return null;
+  const lower = t.toLowerCase(), cap = lower.charAt(0).toUpperCase() + lower.slice(1);
+  const title = lower.replace(/(^|[\s'’-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase());
+  const vars = [...new Set([t, lower, t.toUpperCase(), cap, title])].map((x) => `%${x}%`);
+  return { sql: '(' + vars.map(() => '(' + cols.map((c) => `${c} LIKE ?`).join(' OR ') + ')').join(' OR ') + ')', vals: vars.flatMap((x) => cols.map(() => x)) };
 }

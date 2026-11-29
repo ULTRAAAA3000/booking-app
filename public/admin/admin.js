@@ -11,7 +11,7 @@ const FL={title:"Назва",slug:"Адреса (slug)",region_id:"Регіон"
 const errText=e=>ER[e]||(/^invalid_/.test(e||"")?"Перевірте поле: "+(FL[e.slice(8)]||e.slice(8)):"Помилка: "+e);
 function toast(t,bad){const e=$("#tst");e.textContent=t;e.className="tst o"+(bad?" bad":"");clearTimeout(tt);tt=setTimeout(()=>e.className="tst",3000)}
 async function api(path,o={}){try{const r=await fetch("/api/admin/"+path,{method:o.method||(o.body!==undefined?"POST":"GET"),credentials:"same-origin",headers:{"content-type":"application/json","x-requested-with":"admin"},body:o.body!==undefined?JSON.stringify(o.body):undefined});
-const d=await r.json().catch(()=>({}));if(r.status===401&&path!=="login"){login("Сесія завершилась, увійдіть знову");return{ok:false,error:"unauthorized"}}return{ok:r.ok,...d}}catch(e){return{ok:false,error:"network"}}}
+const d=await r.json().catch(()=>({}));if(r.status===401&&path!=="login"){login("Сесія завершилась, увійдіть знову");return{ok:false,error:"unauthorized"}}return d.detail?{ok:false,...d,error:d.error+": "+d.detail}:{ok:r.ok,...d}}catch(e){return{ok:false,error:"network"}}}
 const fld=(l,n,v="",o={})=>{if(o.check)return`<label class="ck"><input type="checkbox" name="${n}" ${v?"checked":""}> ${l}</label>`;let c;
 if(o.opts)c=`<select class="in" name="${n}">${o.opts.map(([k,t])=>`<option value="${esc(k)}" ${String(k)===String(v)?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
 else if(o.rows)c=`<textarea class="in" name="${n}" rows="${o.rows}">${esc(v)}</textarea>`;

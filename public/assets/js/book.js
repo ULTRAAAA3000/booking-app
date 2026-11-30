@@ -30,7 +30,7 @@ root.innerHTML=`<div class="bgr"><form class="bcard" id="bf" novalidate><div id=
 ${inp("email","email","E-mail",'autocomplete="email" maxlength="254"')}
 <label class="afi"><small>Побажання (необов'язково)</small><textarea name="note" maxlength="500"></textarea></label>
 ${Guard.hp()}<div class="cft" id="bcf"></div><div class="aer" id="ber"></div><button class="apb" id="bsub">Підтвердити бронювання</button>
-<p class="bnt">Оплата поки не потрібна: оплату підключимо наступним етапом. Після бронювання ви побачите номер замовлення.<span id=\"bml\"></span></p></form>
+<p class="bnt">Оплата поки не потрібна: оплату підключимо наступним етапом. Після бронювання ви побачите номер замовлення. Підтверджуючи, ви погоджуєтесь з <a href=\"terms.html\" class=\"alk\" style=\"margin:0\">умовами бронювання</a> і <a href=\"privacy.html\" class=\"alk\" style=\"margin:0\">політикою конфіденційності</a>.<span id=\"bml\"></span></p></form>
 <aside class="bsum"><div class="bimg" style="${p.cover?`background-image:url(${esc(p.cover)})`:""}"></div><div class="bin"><h3>${esc(p.title)}</h3><div class="rg2">${esc(p.region)}, Карпати</div><div id="bsm"></div><div class="bst" id="bst"></div></div></aside></div>`;
 const f=$("#bf");gd=Guard.mount($("#bcf"));f.addEventListener("input",e=>{if(e.target.name=="in"&&e.target.value){f.elements.out.min=nextDay(e.target.value);if(f.elements.out.value&&f.elements.out.value<=e.target.value)f.elements.out.value=""}if(["in","out"].includes(e.target.name))later();$("#ber").textContent=""});
 f.elements.guests.addEventListener("change",later);

@@ -1,6 +1,6 @@
 import { Env, json, fail, ready, sameOrigin, body, str, EMAIL, PHONE, currentUser, getProperty, checkStay, nights, kyivToday } from '../_lib/core';
 import { protect } from '../_lib/guard';
-import { mailOn, sendMail, bookingMail } from '../_lib/mail';
+import { mailOn, sendMail, bookingMail, notifyOwner, ownerBookingMail } from '../_lib/mail';
 
 // Створення бронювання: працює і для гостя без акаунта, і для користувача з сесією (тоді бронь прив'язується до акаунта).
 export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUntil }) => {
@@ -28,6 +28,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUnti
   }
   const booking = { id, ref: id.slice(0, 8).toUpperCase(), slug: p.slug, title: p.title, check_in: a, check_out: o, nights: n, guests, total_minor: total, currency: p.currency, status: 'confirmed', account: !!user };
   if (mailOn(env)) waitUntil(sendMail(env, { to: email, ...bookingMail(new URL(request.url).origin, { ...booking, name }) })); // підтвердження гостю на e-mail із форми
+  waitUntil(notifyOwner(env, ownerBookingMail(new URL(request.url).origin, { ...booking, name, email, phone, note }))); // власнику: лист і/або Telegram
   return json({ booking, mail: mailOn(env) }, 201);
 };
 

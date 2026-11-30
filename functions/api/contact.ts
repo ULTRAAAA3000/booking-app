@@ -1,9 +1,9 @@
 import { Env, json, fail, ready, sameOrigin, body, str, EMAIL, PHONE, currentUser } from '../_lib/core';
 import { protect } from '../_lib/guard';
-import { sendMail, contactMail, TOPICS } from '../_lib/mail';
+import { notifyOwner, contactMail, TOPICS } from '../_lib/mail';
 
 // POST: форма контактів. Повідомлення завжди зберігається в базі (contact_messages); якщо задано пошту, копія йде на CONTACT_TO
-// з Reply-To відвідувача, тож відповісти можна простою «Відповісти».
+// з Reply-To відвідувача, тож відповісти можна простою «Відповісти». Куди йде копія, описано в notifyOwner (лист і/або Telegram).
 export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUntil }) => {
   const bad = ready(env); if (bad) return bad;
   if (!sameOrigin(request)) return fail('forbidden', 403);
@@ -18,7 +18,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUnti
   const user = await currentUser(env, request);
   await env.DB.prepare('INSERT INTO contact_messages (id,user_id,name,email,phone,topic,message) VALUES (?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), user?.id ?? null, name, email, phone || null, topic, message).run();
-  const to = (env.CONTACT_TO ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-  if (to.length) waitUntil(sendMail(env, { to, replyTo: email, ...contactMail({ name, email, phone, topic, message }) }));
+  waitUntil(notifyOwner(env, { replyTo: email, ...contactMail({ name, email, phone, topic, message }) }));
   return json({ ok: true }, 201);
 };

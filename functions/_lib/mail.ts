@@ -86,6 +86,37 @@ export function bookingMail(origin: string, b: { ref: string; title: string; che
   };
 }
 
+// ---- сповіщення власнику: нова бронь, скасування, повідомлення з контактів ----
+// Куди: листом на NOTIFY_TO (якщо не задано, на CONTACT_TO) і/або в Telegram-чат NOTIFY_TELEGRAM_CHAT_ID від бота TELEGRAM_BOT_TOKEN. Без жодного з цих налаштувань нічого не робить.
+const ownerTo = (env: Env) => (env.NOTIFY_TO || env.CONTACT_TO || '').split(',').map((x) => x.trim()).filter(Boolean);
+export async function notifyOwner(env: Env, m: { subject: string; html: string; text: string; replyTo?: string }): Promise<void> {
+  const to = ownerTo(env), jobs: Promise<unknown>[] = [];
+  if (to.length) jobs.push(sendMail(env, { to, ...m }));
+  if (env.TELEGRAM_BOT_TOKEN && env.NOTIFY_TELEGRAM_CHAT_ID) jobs.push(fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ chat_id: env.NOTIFY_TELEGRAM_CHAT_ID, text: `${m.subject}\n\n${m.text}`.slice(0, 4000), disable_web_page_preview: true }),
+  }).then(async (r) => { if (!r.ok) console.error('telegram_notify', r.status, await r.text()); }).catch((e) => console.error('telegram_notify', e)));
+  await Promise.all(jobs);
+}
+type Stay = { ref: string; title: string; check_in: string; check_out: string; nights: number; guests: number; total_minor: number; currency: string };
+export function ownerBookingMail(origin: string, b: Stay & { name: string; email: string; phone: string; note?: string }) {
+  const r: [string, string][] = [['Номер', b.ref], ['Оселя', b.title], ['Заїзд', fd(b.check_in)], ['Виїзд', fd(b.check_out)], ['Ночей / гостей', `${b.nights} / ${b.guests}`], ['Разом', money(b.total_minor, b.currency)],
+    ['Гість', b.name], ['E-mail', b.email], ['Телефон', b.phone], ...(b.note ? [['Коментар', b.note] as [string, string]] : [])];
+  return {
+    subject: `Нова бронь ${b.ref}: ${b.title}`, replyTo: b.email,
+    html: layout('Нове бронювання', `${rows(r)}<p style="font-size:13px">Щоб написати гостю, натисніть «Відповісти»: лист піде на ${esc(b.email)}.</p>`, { href: `${origin}/admin`, label: 'Відкрити адмінку' }),
+    text: r.map(([k, v]) => `${k}: ${v}`).join('\n'),
+  };
+}
+export function ownerCancelMail(origin: string, b: Stay & { name: string; by: 'guest' }) {
+  const r: [string, string][] = [['Номер', b.ref], ['Оселя', b.title], ['Заїзд', fd(b.check_in)], ['Виїзд', fd(b.check_out)], ['Гість', b.name], ['Сума', money(b.total_minor, b.currency)]];
+  return {
+    subject: `Скасовано бронь ${b.ref}: ${b.title}`,
+    html: layout('Гість скасував бронювання', `${rows(r)}<p style="font-size:13px">Дати знову вільні, календар для booking.com оновиться автоматично.</p>`, { href: `${origin}/admin`, label: 'Відкрити адмінку' }),
+    text: r.map(([k, v]) => `${k}: ${v}`).join('\n'),
+  };
+}
+
 // ---- повідомлення з форми контактів нам ----
 export const TOPICS: Record<string, string> = { booking: 'Бронювання', stay: 'Питання про оселю', host: 'Розмістити оселю', other: 'Інше' };
 export function contactMail(m: { name: string; email: string; phone: string; topic: string; message: string }) {

@@ -1,3 +1,4 @@
 User-agent: *
 Disallow: /admin
+Disallow: /link.html
 Disallow: /api/

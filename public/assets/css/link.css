@@ -1,0 +1,5 @@
+.lkc{max-width:460px;margin:0 auto;animation:avi .7s var(--out)}
+.lkc .bcard{padding:34px 32px}
+.lkc h1{font-size:clamp(28px,3vw,36px);margin-bottom:10px}
+.lkc p{color:var(--mu);font-size:15px;line-height:1.6;margin-bottom:20px}
+.lkc .alk{margin-top:16px}

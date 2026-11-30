@@ -50,6 +50,31 @@ async function sendVerificationMail(env: Env, req: Request, u: { id: string; nam
   return ok ? 'sent' : 'failed';
 }
 
+// ---- вхід за посиланням і відновлення пароля ----
+// Токен у листі, у базі лише його HMAC (magic_links). Для невідомої адреси нічого не надсилається, а відповідь API від цього не залежить.
+export async function sendAuthLink(env: Env, req: Request, email: string, purpose: 'login' | 'reset'): Promise<'sent' | 'wait' | 'failed' | 'none'> {
+  if (!mailOn(env) || email.endsWith('.invalid')) return 'none';
+  try {
+    const u = await env.DB.prepare('SELECT name FROM users WHERE email=? AND deleted_at IS NULL').bind(email).first<{ name: string }>();
+    if (!u) return 'none';
+    const recent = await env.DB.prepare("SELECT 1 FROM magic_links WHERE email=? AND created_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 minutes')").bind(email).first();
+    if (recent) return 'wait';
+    const token = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, '0')).join(''), reset = purpose === 'reset', min = reset ? 60 : 15;
+    await env.DB.prepare('INSERT INTO magic_links (token_hash,email,purpose,expires_at) VALUES (?,?,?,?)')
+      .bind(await hmac(env.SESSION_SECRET, token), email, purpose, new Date(Date.now() + min * 60000).toISOString()).run();
+    if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM magic_links WHERE expires_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')").run(); // прибирання старих токенів
+    const link = `${new URL(req.url).origin}/link.html?t=${token}`, life = reset ? '1 годину' : '15 хвилин';
+    const ok = await sendMail(env, {
+      to: email, subject: reset ? 'Відновлення пароля — BookingApp' : 'Вхід за посиланням — BookingApp',
+      html: layout(reset ? 'Відновлення пароля' : 'Вхід без пароля',
+        `<p>Вітаємо, ${esc(u.name)}! ${reset ? 'Натисніть кнопку, щоб задати новий пароль.' : 'Натисніть кнопку, щоб увійти без пароля.'} Посилання діє ${life} і спрацює один раз.</p><p>${reset ? 'Якщо ви не просили змінити пароль, проігноруйте цей лист: поточний пароль залишиться чинним.' : 'Якщо ви не просили вхід, проігноруйте цей лист: ваш акаунт у безпеці.'}</p>`,
+        { href: link, label: reset ? 'Задати новий пароль' : 'Увійти' }),
+      text: `Вітаємо, ${u.name}! ${reset ? 'Новий пароль можна задати' : 'Увійти без пароля можна'} за посиланням (діє ${life}, один раз): ${link}\n\nЯкщо ви цього не просили, проігноруйте лист.`,
+    });
+    return ok ? 'sent' : 'failed';
+  } catch (e) { console.error('auth_link', e); return 'failed'; } // збій пошти чи бази не повинен змінювати відповідь API
+}
+
 // ---- підтвердження бронювання гостю ----
 export function bookingMail(origin: string, b: { ref: string; title: string; check_in: string; check_out: string; nights: number; guests: number; total_minor: number; currency: string; name: string; account: boolean }) {
   const r: [string, string][] = [['Номер бронювання', b.ref], ['Оселя', b.title], ['Заїзд', fd(b.check_in)], ['Виїзд', fd(b.check_out)], ['Ночей / гостей', `${b.nights} / ${b.guests}`], ['Разом', money(b.total_minor, b.currency)]];

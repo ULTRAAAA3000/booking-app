@@ -44,8 +44,8 @@ if(!r.ok){er.textContent=ER[r.error]||"Щось пішло не так. Спро
 done(r.booking,r.mail?d.email:"")}
 function done(b,mail){window.Track&&Track("book_ok",{slug:b.slug});root.innerHTML=`<div class="bok"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="38"/><path d="M26 43l11 11 21-23"/></svg><h2>Ваше замовлення прийнято</h2><p>Номер бронювання: <b>${esc(b.ref)}</b>. Збережіть його.${mail?` Підтвердження надіслано на <b>${esc(mail)}</b>.`:""}</p>
 <div class="bx"><div class="brw"><span>Оселя</span>${esc(b.title)}</div><div class="brw"><span>Заїзд</span>${fd(b.check_in)}</div><div class="brw"><span>Виїзд</span>${fd(b.check_out)}</div><div class="brw"><span>Ночей / гостей</span>${b.nights} / ${b.guests}</div><div class="brw t"><span>Разом</span>${fmt(b.total_minor)}</div></div>
-<p style="font-size:13px;margin-bottom:22px">${b.account?"Бронювання збережено у вашому акаунті.":"Ви бронювали без акаунта, тож збережіть номер бронювання."} Оплата — наступним етапом.</p>
-<div class="acts"><a href="index.html" class="pr2">На головну</a>${b.account?'<button id="bmy">Мої бронювання</button>':""}</div></div>`;
+<p style="font-size:13px;margin-bottom:22px">${b.account?"Бронювання збережено у вашому акаунті.":"Ви бронювали без акаунта: керувати бронюванням можна за кнопкою нижче"+(mail?" і за посиланням у листі":"")+". Збережіть номер бронювання."} Оплата — наступним етапом.</p>
+<div class="acts"><a href="index.html" class="pr2">На головну</a>${b.account?'<button id="bmy">Мої бронювання</button>':b.manage?'<a href="'+esc(b.manage)+'">Керувати бронюванням</a>':""}</div></div>`;
 scrollTo({top:0,behavior:"smooth"});const m=$("#bmy");if(m)m.onclick=()=>Auth.drawer()}
 Auth.on(u=>{user=u;banner()});
 (async()=>{if(!slug){root.innerHTML='<p class="bld">Оселю не вибрано. <a href="index.html#stays" class="alk">Повернутись до осель</a></p>';return}

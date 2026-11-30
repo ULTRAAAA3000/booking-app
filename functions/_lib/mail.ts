@@ -76,13 +76,13 @@ export async function sendAuthLink(env: Env, req: Request, email: string, purpos
 }
 
 // ---- підтвердження бронювання гостю ----
-export function bookingMail(origin: string, b: { ref: string; title: string; check_in: string; check_out: string; nights: number; guests: number; total_minor: number; currency: string; name: string; account: boolean }) {
+export function bookingMail(origin: string, b: { ref: string; title: string; check_in: string; check_out: string; nights: number; guests: number; total_minor: number; currency: string; name: string; account: boolean; manage?: string }) {
   const r: [string, string][] = [['Номер бронювання', b.ref], ['Оселя', b.title], ['Заїзд', fd(b.check_in)], ['Виїзд', fd(b.check_out)], ['Ночей / гостей', `${b.nights} / ${b.guests}`], ['Разом', money(b.total_minor, b.currency)]];
   return {
     subject: `Бронювання ${b.ref} прийнято: ${b.title}`,
-    html: layout('Бронювання прийнято', `<p>Дякуємо, ${esc(b.name)}! Ваше замовлення прийнято. Збережіть номер бронювання.</p>${rows(r)}<p style="font-size:13px">Оплата поки не потрібна: її підключимо наступним етапом.${b.account ? '' : ' Ви бронювали без акаунта, тож збережіть цей лист.'}</p>`,
-      b.account ? { href: `${origin}/account.html#bookings`, label: 'Мої бронювання' } : undefined),
-    text: `Дякуємо, ${b.name}! Бронювання прийнято.\n\n${r.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nОплата поки не потрібна: її підключимо наступним етапом.`,
+    html: layout('Бронювання прийнято', `<p>Дякуємо, ${esc(b.name)}! Ваше замовлення прийнято. Збережіть номер бронювання.</p>${rows(r)}<p style="font-size:13px">Оплата поки не потрібна: її підключимо наступним етапом.${b.account || !b.manage ? '' : ' Ви бронювали без акаунта: переглянути або скасувати бронювання можна за кнопкою нижче, тож збережіть цей лист.'}</p>`,
+      b.account ? { href: `${origin}/account.html#bookings`, label: 'Мої бронювання' } : b.manage ? { href: b.manage, label: 'Керувати бронюванням' } : undefined),
+    text: `Дякуємо, ${b.name}! Бронювання прийнято.\n\n${r.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nОплата поки не потрібна: її підключимо наступним етапом.${!b.account && b.manage ? `\n\nПереглянути або скасувати бронювання: ${b.manage}` : ''}`,
   };
 }
 

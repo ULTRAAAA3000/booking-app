@@ -1,4 +1,4 @@
-import { Env, json, fail, ready, sameOrigin, body, str, EMAIL, PHONE, currentUser, getProperty, checkStay, nights, kyivToday } from '../_lib/core';
+import { Env, json, fail, ready, sameOrigin, body, str, EMAIL, PHONE, currentUser, getProperty, checkStay, nights, kyivToday, hmac } from '../_lib/core';
 import { protect } from '../_lib/guard';
 import { mailOn, sendMail, bookingMail, notifyOwner, ownerBookingMail } from '../_lib/mail';
 
@@ -19,14 +19,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUnti
   if (reason) return fail(reason);
   const user = await currentUser(env, request);
   const n = nights(a, o), id = crypto.randomUUID(), total = n * p.price_minor;
+  const token = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, '0')).join(''); // посилання керування бронню: у базі лише HMAC
   try {
-    await env.DB.prepare(`INSERT INTO bookings (id,property_id,user_id,check_in,check_out,guests,total_minor,currency,guest_name,guest_email,guest_phone,note)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, p.id, user?.id ?? null, a, o, guests, total, p.currency, name, email, phone, note || null).run();
+    await env.DB.prepare(`INSERT INTO bookings (id,property_id,user_id,check_in,check_out,guests,total_minor,currency,guest_name,guest_email,guest_phone,note,manage_token_hash)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, p.id, user?.id ?? null, a, o, guests, total, p.currency, name, email, phone, note || null, await hmac(env.SESSION_SECRET, token)).run();
   } catch (e) {
     if (String(e).includes('dates_unavailable')) return fail('dates_unavailable', 409); // тригер у базі
     throw e;
   }
-  const booking = { id, ref: id.slice(0, 8).toUpperCase(), slug: p.slug, title: p.title, check_in: a, check_out: o, nights: n, guests, total_minor: total, currency: p.currency, status: 'confirmed', account: !!user };
+  const booking = { id, ref: id.slice(0, 8).toUpperCase(), slug: p.slug, title: p.title, check_in: a, check_out: o, nights: n, guests, total_minor: total, currency: p.currency, status: 'confirmed', account: !!user, manage: `${new URL(request.url).origin}/manage.html?t=${token}` };
   if (mailOn(env)) waitUntil(sendMail(env, { to: email, ...bookingMail(new URL(request.url).origin, { ...booking, name }) })); // підтвердження гостю на e-mail із форми
   waitUntil(notifyOwner(env, ownerBookingMail(new URL(request.url).origin, { ...booking, name, email, phone, note }))); // власнику: лист і/або Telegram
   return json({ booking, mail: mailOn(env) }, 201);

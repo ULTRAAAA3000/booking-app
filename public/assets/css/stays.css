@@ -14,3 +14,9 @@
 .amc{display:flex;flex-wrap:wrap;gap:8px}.amc label{cursor:pointer;position:relative}.amc input{position:absolute;opacity:0;pointer-events:none}
 .amc span{display:inline-block;padding:7px 14px;border-radius:18px;border:1.4px solid #e5d6cc;font-size:13px;font-weight:500;transition:background .25s var(--ease),color .25s var(--ease)}
 .amc label:hover span{border-color:var(--ink)}.amc input:checked+span{background:#000;color:#fff;border-color:#000}.amc input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.vw{display:inline-flex;gap:4px;background:#fff;border-radius:24px;padding:4px;box-shadow:0 10px 30px rgba(120,70,60,.12);margin:-8px 0 16px}
+.vw button{height:38px;padding:0 20px;border-radius:19px;font-weight:600;font-size:14px;color:var(--mu);transition:background .25s var(--ease),color .25s var(--ease)}.vw button.on{background:#000;color:#fff}
+#mp{position:relative;z-index:1;isolation:isolate;margin-bottom:22px}#mpm{height:min(68vh,560px);border-radius:22px;overflow:hidden;box-shadow:0 18px 60px rgba(120,70,60,.12);background:#efe2d9}
+.mpn{font-size:14px;color:var(--mu);margin:12px 4px 0}
+.mkw{background:none;border:0}.mk{transform:translate(-50%,-50%);background:#000;color:#fff;font:600 12px Manrope,sans-serif;padding:5px 10px;border-radius:14px;white-space:nowrap;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.28)}
+.leaflet-popup-content{font-family:Manrope,sans-serif;font-size:13.5px;line-height:1.5}.leaflet-popup-content a{color:#000;text-decoration:underline;font-weight:600}

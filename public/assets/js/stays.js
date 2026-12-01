@@ -5,7 +5,7 @@ const fmt=m=>(m/100).toLocaleString("uk-UA")+" ₴",L=12,P=new URLSearchParams(l
 const heart='<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.500-8 11-8 11z"/></svg>';
 const cal='<svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9.5 15l2 2 3.5-4"/></svg>';
 const st={};["q","region","type","guests","min","max","in","out","amenities"].forEach(k=>st[k]=P.get(k)||"");st.sort=P.get("sort")||"recommended";
-let offset=0,loaded=false,timer=0,seq=0,favs=new Set(),total=0;
+let offset=0,loaded=false,timer=0,seq=0,favs=new Set(),total=0,view="list",map=null,layer=null,mseq=0;
 const flt=$("#flt"),res=$("#res"),more=$("#more"),cnt=$("#cnt");
 const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Kyiv"});
 function form(regions,types,ams){const keep=Object.assign({},st);
@@ -31,9 +31,24 @@ if(my!=seq)return;if(!loaded){loaded=true;form(j.regions,j.types,j.amenities||[]
 total=j.total;if(reset&&window.Track&&(interacted||["q","region","type","guests","min","max","in","out","amenities"].some(k=>st[k])))Track("search",{meta:{q:st.q,region:st.region,type:st.type,guests:+st.guests||0,dates:st.in&&st.out?1:0,n:j.total}});cnt.textContent=total?`Знайдено: ${total}`:"";
 const html=j.items.map((it,k)=>card(it,k)).join("");
 if(reset)res.innerHTML=html||'<div class="emp"><p>Нічого не знайдено. Спробуйте змінити фільтри.</p><button class="sa" id="rst">Скинути фільтри</button></div>';else res.insertAdjacentHTML("beforeend",html);
-offset+=j.items.length;more.hidden=offset>=total;requestAnimationFrame(()=>res.querySelectorAll(".cd:not(.v)").forEach(e=>e.classList.add("v")));
+offset+=j.items.length;more.hidden=view=="map"||offset>=total;if(view=="map"&&reset)drawMap();requestAnimationFrame(()=>res.querySelectorAll(".cd:not(.v)").forEach(e=>e.classList.add("v")));
 const rs=$("#rst");if(rs)rs.onclick=()=>{Object.keys(st).forEach(k=>st[k]=k=="sort"?"recommended":"");flt.querySelectorAll("input,select").forEach(e=>{if(e.type=="checkbox")e.checked=false;else e.value=e.name=="sort"?"recommended":""});run(true)}}
 more.onclick=()=>run(false);
+/* мапа: Leaflet із cdnjs і плитки OpenStreetMap підвантажуються лише при першому відкритті; маркери ставляться для осель із координатами */
+const leaflet=()=>window.L?Promise.resolve():new Promise((ok,no)=>{const l=document.createElement("link");l.rel="stylesheet";l.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";document.head.appendChild(l);const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+async function drawMap(){const my=++mseq,note=$("#mpn");note.textContent="Завантаження мапи…";
+try{await leaflet()}catch(e){note.textContent="Не вдалося завантажити мапу. Спробуйте пізніше або користуйтесь списком.";return}
+const q=new URLSearchParams();Object.entries(st).forEach(([k,v])=>{if(v)q.set(k,v)});q.set("limit",48);q.set("offset",0);
+let j;try{const r=await fetch("/api/properties?"+q);if(!r.ok)throw 0;j=await r.json()}catch(e){note.textContent="Не вдалося завантажити оселі для мапи.";return}
+if(my!=mseq||view!="map")return;
+if(!map){map=L.map("mpm",{scrollWheelZoom:false}).setView([48.6,24.5],8);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(map);layer=L.layerGroup().addTo(map)}
+map.invalidateSize();layer.clearLayers();
+const pts=j.items.filter(i=>i.lat!=null&&i.lng!=null);
+pts.forEach(i=>L.marker([i.lat,i.lng],{icon:L.divIcon({className:"mkw",html:'<div class="mk">'+esc(Math.round(i.price_minor/100).toLocaleString("uk-UA"))+" ₴</div>",iconSize:[0,0]})}).addTo(layer)
+.bindPopup("<b>"+esc(i.title)+"</b><br>"+esc(i.region)+" · "+fmt(i.price_minor)+'/ніч<br><a href="index.html#stay='+encodeURIComponent(i.slug)+'">Відкрити оселю</a>'));
+if(pts.length)map.fitBounds(L.latLngBounds(pts.map(i=>[i.lat,i.lng])),{padding:[40,40],maxZoom:12});
+note.textContent=!j.items.length?"Нічого не знайдено. Змініть фільтри.":pts.length?"На мапі: "+pts.length+" з "+j.items.length+(pts.length<j.items.length?" (для решти координати не вказані)":""):"Для знайдених осель ще не вказано координати, перегляньте їх у списку."}
+$("#vw").onclick=e=>{const b=e.target.closest("button");if(!b||b.dataset.v==view)return;view=b.dataset.v;$("#vw").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x==b));const m=view=="map";$("#mp").hidden=!m;res.hidden=m;more.hidden=m||offset>=total;if(m)drawMap()};
 res.addEventListener("click",async e=>{const c=e.target.closest(".cd");if(!c)return;const s=c.dataset.s;
 if(e.target.closest(".bi")){const q=new URLSearchParams({house:s});if(st.in&&st.out){q.set("in",st.in);q.set("out",st.out)}q.set("guests",st.guests||2);location.href="book.html?"+q;return}
 const hb=e.target.closest(".hb");if(hb){if(!Auth.get()){Auth.open("in");return}const on=!favs.has(s);hb.classList.toggle("l",on);try{const r=await fetch("/api/favorites",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({slug:s,on})});if(!r.ok)throw 0;on?favs.add(s):favs.delete(s)}catch(x){hb.classList.toggle("l",!on)}return}

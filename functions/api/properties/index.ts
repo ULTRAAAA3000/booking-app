@@ -31,7 +31,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const limit = Math.min(Math.max(Number(q.get('limit')) || 12, 1), 48), offset = Math.max(Number(q.get('offset')) || 0, 0);
   const from = `FROM properties p JOIN regions r ON r.id=p.region_id WHERE ${w.join(' AND ')}`;
   const total = await env.DB.prepare(`SELECT COUNT(*) AS n ${from}`).bind(...v).first<{ n: number }>();
-  const { results } = await env.DB.prepare(`SELECT p.slug,p.title,p.type,p.short_desc,p.price_minor,p.currency,p.max_guests,p.bedrooms,p.beds,p.bathrooms,p.area_m2,
+  const { results } = await env.DB.prepare(`SELECT p.slug,p.title,p.type,p.short_desc,p.price_minor,p.currency,p.max_guests,p.bedrooms,p.beds,p.bathrooms,p.area_m2,p.lat,p.lng,
       p.rating_avg,p.rating_count,r.slug AS region_slug,r.name AS region,
       COALESCE((SELECT CASE WHEN thumb_key IS NOT NULL THEN '/img/'||thumb_key ELSE COALESCE(url,'/img/'||r2_key) END FROM property_photos WHERE property_id=p.id ORDER BY is_cover DESC,sort_order LIMIT 1),'') AS cover
       ${from} ORDER BY ${SORT[q.get('sort') ?? ''] ?? SORT.recommended} LIMIT ? OFFSET ?`).bind(...v, limit, offset).all();

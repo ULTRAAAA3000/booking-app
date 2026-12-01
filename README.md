@@ -87,6 +87,7 @@ npm run db:migrate:remote    # база на Cloudflare
 | POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | e-mail + пароль, сесія в HttpOnly-cookie |
 | GET | `/api/properties?region&type&guests&min&max&in&out&q&sort&limit&offset` | каталог осель з фільтрами та вільними датами |
 | GET | `/api/properties/:slug` | повна картка оселі: опис, фото, зручності, рейтинг |
+| GET, POST, PUT, DELETE | `/api/admin/properties/:id/calendar`, `…/blocks`, `…/channel`, `…/channel/sync`, `…/channel/token`, `/api/admin/blocks/:id` | адмінка: закриті дати й зв'язок оселі з Booking.com (лише для адміна) |
 | GET | `/api/ical/:slug.ics?t=токен` | наш календар для booking.com (без персональних даних) |
 | GET | `/api/availability?slug&in&out&guests` | дані оселі, чи вільні дати, сума |
 | GET | `/api/availability?slug&busy=1` | зайняті періоди для календаря на сторінці оселі |
@@ -116,7 +117,7 @@ npm run db:migrate:remote    # база на Cloudflare
 Відкривається з головної або каталогу за адресою `index.html#stay=slug`. Дати вибираються в календарі на картці бронювання (зайняті дні вимкнені), обрані дати передаються у форму `book.html`.
 
 ## Синхронізація з booking.com
-Інструкція: [`docs/booking-com-sync.md`](docs/booking-com-sync.md). Кроки: зв'язок у `channel_links` → наше `.ics`-посилання у Booking → `npm run deploy:sync`.
+Інструкція: [`docs/booking-com-sync.md`](docs/booking-com-sync.md). Кроки: в адмінці в картці оселі вставити посилання на календар Booking і скопіювати наше `.ics`-посилання у Booking → `npm run deploy:sync`. Закриті дати (господар зайнятий, ремонт) додаються там само.
 
 ## Антибот-захист форм
 Реєстрація, вхід і бронювання проходять кілька перевірок (порядок від дешевих до дорогих):

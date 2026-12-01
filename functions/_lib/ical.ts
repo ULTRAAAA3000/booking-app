@@ -41,7 +41,7 @@ export function parseIcs(text: string): IcsEvent[] {
   return out;
 }
 
-async function syncOne(db: D1Database, l: Link, fetchFn: typeof fetch) {
+export async function syncOne(db: D1Database, l: Link, fetchFn: typeof fetch) {
   let status: string, count = 0;
   try {
     const url = new URL(l.ical_import_url ?? '');
@@ -80,4 +80,10 @@ export async function syncAll(db: D1Database, fetchFn: typeof fetch = fetch) {
   const out = [];
   for (const l of results) out.push(await syncOne(db, l, fetchFn));
   return out;
+}
+
+// Ручний запуск із адмінки: синхронізує календар однієї оселі (навіть якщо зв'язок вимкнено).
+export async function syncProperty(db: D1Database, propertyId: number, fetchFn: typeof fetch = fetch) {
+  const l = await db.prepare("SELECT id,property_id,channel,ical_import_url FROM channel_links WHERE property_id=? AND channel='booking_com' AND ical_import_url IS NOT NULL").bind(propertyId).first<Link>();
+  return l ? syncOne(db, l, fetchFn) : null;
 }

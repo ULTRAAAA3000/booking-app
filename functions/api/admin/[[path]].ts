@@ -1,5 +1,6 @@
 import { Env, json, fail, ready, sameOrigin, EMAIL, PHONE, isDate, nights, kyivToday, likeSql } from '../../_lib/core';
 import { rateLimit, captchaOn } from '../../_lib/guard';
+import { syncProperty } from '../../_lib/ical';
 import { adminConfigured, checkAdminCredentials, startAdminSession, endAdminSession, requireAdmin, logAdmin, audit, currentAdminHash } from '../../_lib/admin';
 
 type B = Record<string, unknown>;
@@ -229,6 +230,51 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       if (!ids) return fail('invalid_ids');
       await db.batch([db.prepare('DELETE FROM property_amenities WHERE property_id=?').bind(n), ...ids.map((x) => db.prepare('INSERT OR IGNORE INTO property_amenities (property_id,amenity_id) SELECT ?,id FROM amenities WHERE id=?').bind(n, x))]);
       await audit(env, 'property.amenities', 'property', n, ids); return json({ ok: true });
+    }
+    // ----- календар: закриті дати та зв'язок з Booking.com -----
+    case 'GET properties/:id/calendar': {
+      const p = await db.prepare('SELECT slug FROM properties WHERE id=? AND deleted_at IS NULL').bind(n).first<{ slug: string }>();
+      if (!p) return fail('not_found', 404);
+      const l = await db.prepare("SELECT ical_import_url,ical_export_token,enabled,last_synced_at,last_status FROM channel_links WHERE property_id=? AND channel='booking_com'").bind(n)
+        .first<{ ical_import_url: string | null; ical_export_token: string | null; enabled: number; last_synced_at: string | null; last_status: string | null }>();
+      return json({ blocks: (await db.prepare('SELECT id,start_date,end_date,reason,source FROM availability_blocks WHERE property_id=? AND end_date>=? ORDER BY start_date,id LIMIT 300').bind(n, kyivToday()).all()).results,
+        channel: l ? { import_url: l.ical_import_url, enabled: !!l.enabled, last_synced_at: l.last_synced_at, last_status: l.last_status,
+          export_url: l.ical_export_token ? `${new URL(request.url).origin}/api/ical/${p.slug}.ics?t=${l.ical_export_token}` : null } : null });
+    }
+    case 'POST properties/:id/blocks': { // закрити дати вручну (господар зайнятий, ремонт); вони ж потрапляють у календар для Booking
+      const from = String(b.start_date ?? ''), to = String(b.end_date ?? ''), reason = oneOf('host', 'maintenance')(b.reason ?? 'host');
+      if (!isDate(from) || !isDate(to) || to <= from || nights(from, to) > 730) return fail('invalid_dates');
+      if (reason === BAD) return fail('invalid_reason');
+      if (!(await db.prepare('SELECT 1 AS x FROM properties WHERE id=? AND deleted_at IS NULL').bind(n).first())) return fail('not_found', 404);
+      if (await db.prepare("SELECT 1 AS x FROM bookings WHERE property_id=? AND status IN ('pending','confirmed') AND check_in<? AND check_out>?").bind(n, to, from).first()) return fail('has_bookings', 409);
+      const res = await db.prepare("INSERT INTO availability_blocks (property_id,start_date,end_date,reason,source) VALUES (?,?,?,?,'manual')").bind(n, from, to, reason).run();
+      await audit(env, 'block.create', 'property', n, { from, to, reason }); return json({ ok: true, id: res.meta.last_row_id }, 201);
+    }
+    case 'DELETE blocks/:id': { // видаляються лише ручні; дати з Booking керуються синхронізацією
+      const k = await db.prepare('SELECT property_id,source FROM availability_blocks WHERE id=?').bind(n).first<{ property_id: number; source: string }>();
+      if (!k) return fail('not_found', 404);
+      if (k.source !== 'manual') return fail('not_manual', 409);
+      await db.prepare('DELETE FROM availability_blocks WHERE id=?').bind(n).run(); await audit(env, 'block.delete', 'property', k.property_id, { id: n }); return json({ ok: true });
+    }
+    case 'PUT properties/:id/channel': { // посилання на календар Booking.com (імпорт) і вмикач; наше посилання (експорт) створюється автоматично
+      if (!(await db.prepare('SELECT 1 AS x FROM properties WHERE id=? AND deleted_at IS NULL').bind(n).first())) return fail('not_found', 404);
+      const raw = typeof b.import_url === 'string' ? b.import_url.trim() : '';
+      let url: string | null = null;
+      if (raw) { try { const u = new URL(raw); if (u.protocol !== 'https:' || raw.length > 1000) return fail('invalid_url'); url = u.href; } catch { return fail('invalid_url'); } }
+      const tok = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
+      await db.prepare(`INSERT INTO channel_links (property_id,channel,ical_import_url,ical_export_token,enabled) VALUES (?,'booking_com',?,?,?)
+        ON CONFLICT(property_id,channel) DO UPDATE SET ical_import_url=excluded.ical_import_url,enabled=excluded.enabled,ical_export_token=COALESCE(channel_links.ical_export_token,excluded.ical_export_token)`).bind(n, url, tok, b.enabled === false ? 0 : 1).run();
+      await audit(env, 'channel.save', 'property', n, { import: !!url, enabled: b.enabled !== false }); return json({ ok: true });
+    }
+    case 'POST properties/:id/channel/token': { // нове наше посилання; старе в Booking перестане працювати
+      const tok = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
+      const r = await db.prepare("UPDATE channel_links SET ical_export_token=? WHERE property_id=? AND channel='booking_com'").bind(tok, n).run();
+      if (r.meta.changes !== 1) return fail('not_found', 404);
+      await audit(env, 'channel.token', 'property', n); return json({ ok: true });
+    }
+    case 'POST properties/:id/channel/sync': {
+      const r = await syncProperty(db, n); if (!r) return fail('no_import_url', 409);
+      await audit(env, 'channel.sync', 'property', n, { status: r.status }); return json({ ok: !r.status.startsWith('error'), status: r.status });
     }
     case 'PUT featured': { // рекомендації на головній: порядок = порядок у масиві
       const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number).filter((x) => Number.isInteger(x) && x > 0))].slice(0, 48) : null;

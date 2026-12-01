@@ -37,6 +37,7 @@ migrations/        схема бази D1
   0010_review_moderation.sql  позначка pending для відгуків, що чекають схвалення
   0011_photo_thumbs.sql  thumb_key: мініатюри фото для швидкого каталогу
   0012_pricing_cancel.sql  сезонні ціни (price_rules), знижки за тривалість, правила скасування, штраф у бронюванні
+  0013_admins.sql        кілька адміністраторів (таблиця admins, admin_sessions.admin_id)
 ```
 Локальний запуск: `npx wrangler pages dev public` або будь-який статичний сервер на `public/`.
 
@@ -91,6 +92,7 @@ npm run db:migrate:remote    # база на Cloudflare
 | GET | `/api/properties?region&type&guests&min&max&amenities&in&out&q&sort&limit&offset` | каталог осель (з координатами `lat`/`lng`, якщо задані) з фільтрами та вільними датами; `amenities=wifi,sauna` (коди зручностей, потрібні всі), у відповіді також список зручностей для фільтра |
 | GET | `/api/properties/:slug` | повна картка оселі: опис, фото, зручності, рейтинг |
 | GET, POST, PUT, DELETE | `/api/admin/properties/:id/calendar`, `…/blocks`, `…/channel`, `…/channel/sync`, `…/channel/token`, `/api/admin/blocks/:id` | адмінка: закриті дати й зв'язок оселі з Booking.com (лише для адміна) |
+| GET, POST, PATCH, DELETE | `/api/admin/admins`, `/api/admin/admins/:id`, `POST /api/admin/me/password` | адміністратори (лише роль «власник») і зміна свого пароля |
 | GET | `/api/admin/export/bookings`, `…/users`, `…/guests` | CSV-експорт для адміна (бронювання з тими ж фільтрами, що й у списку; акаунти; гості без акаунта) |
 | GET | `/api/ical/:slug.ics?t=токен` | наш календар для booking.com (без персональних даних) |
 | GET | `/api/availability?slug&in&out&guests` | дані оселі, чи вільні дати, сума з розбивкою (`breakdown`, `discount_pct`, `discount_minor`, `total_minor`) і текст правил скасування |

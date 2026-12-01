@@ -1,7 +1,7 @@
-import { Env, json, fail, ready, sameOrigin, EMAIL, PHONE, isDate, nights, kyivToday, likeSql, quote } from '../../_lib/core';
+import { Env, json, fail, ready, sameOrigin, EMAIL, PHONE, isDate, nights, kyivToday, likeSql, quote, hashPassword, verifyPassword } from '../../_lib/core';
 import { rateLimit, captchaOn } from '../../_lib/guard';
 import { syncProperty } from '../../_lib/ical';
-import { adminConfigured, checkAdminCredentials, startAdminSession, endAdminSession, requireAdmin, logAdmin, audit, currentAdminHash } from '../../_lib/admin';
+import { adminConfigured, checkAdminCredentials, startAdminSession, endAdminSession, requireAdminWho, logAdmin, audit as auditRaw, currentAdminHash, randomPassword, newTotpSecret } from '../../_lib/admin';
 
 type B = Record<string, unknown>;
 const BAD = Symbol('bad');
@@ -50,17 +50,22 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
     const rl = (await rateLimit(env, request, 'admin_login', 5, 600)) ?? (await rateLimit(env, request, 'admin_login_all', 20, 3600, 'all'));
     if (rl) { await logAdmin(env, request, 'login_blocked', false); return rl; }
     const b = await readBody(request); if (!b) return fail('invalid_body');
-    const ok = await checkAdminCredentials(env, String(b.email ?? ''), String(b.password ?? ''), String(b.code ?? '').trim());
-    await logAdmin(env, request, 'login', ok);
-    if (!ok) { await new Promise((r) => setTimeout(r, 500)); return fail('invalid_credentials', 401); }
-    return json({ ok: true, totp: !!env.ADMIN_TOTP_SECRET }, 200, { 'set-cookie': await startAdminSession(env, request) });
+    const cred = await checkAdminCredentials(env, String(b.email ?? ''), String(b.password ?? ''), String(b.code ?? '').trim());
+    await logAdmin(env, request, 'login', cred.ok);
+    if (!cred.ok) { await new Promise((r) => setTimeout(r, 500)); return fail('invalid_credentials', 401); }
+    if (cred.adminId != null) await env.DB.prepare(`UPDATE admins SET last_login_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?`).bind(cred.adminId).run();
+    return json({ ok: true, totp: !!env.ADMIN_TOTP_SECRET }, 200, { 'set-cookie': await startAdminSession(env, request, cred.adminId) });
   }
   if (key === 'POST logout') return json({ ok: true }, 200, { 'set-cookie': await endAdminSession(env, request) });
 
   // ---------- далі лише для адміна ----------
   const mutating = m !== 'GET' && m !== 'HEAD';
-  const deny = await requireAdmin(env, request, mutating); if (deny) return deny;
-  if (key === 'GET me') return json({ ok: true });
+  const ra = await requireAdminWho(env, request, mutating); if (ra.res) return ra.res;
+  const who = ra.who;
+  if (key === 'GET me') return json({ ok: true, role: who.role, email: who.email, name: who.name, env_owner: who.id == null });
+  if (who.role !== 'owner' && (a === 'admins' || a === 'security' || a === 'sessions')) return fail('forbidden', 403); // адміни, безпека й сесії лише для власника
+  // у журнал дій потрапляє, хто саме зробив зміну (by)
+  const audit = (e: Env, action: string, entity: string, id: string | number, meta?: unknown) => auditRaw(e, action, entity, id, { by: who.email, ...(meta && typeof meta === 'object' ? meta : meta === undefined ? {} : { meta }) });
 
   const isUpload = key === 'POST properties/:id/photos' || key === 'POST properties/:id/photos/thumb';
   let b: B = {};
@@ -324,6 +329,49 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
     case 'DELETE prices/:id': {
       const k = await db.prepare('SELECT property_id FROM price_rules WHERE id=?').bind(n).first<{ property_id: number }>(); if (!k) return fail('not_found', 404);
       await db.prepare('DELETE FROM price_rules WHERE id=?').bind(n).run(); await audit(env, 'price.delete', 'property', k.property_id, { id: n }); return json({ ok: true });
+    }
+    // ================= АДМІНІСТРАТОРИ (лише власник) =================
+    case 'GET admins': return json({ env_owner: adminConfigured(env), admins: (await db.prepare('SELECT id,email,name,role,totp_secret IS NOT NULL AS totp,disabled,created_at,last_login_at FROM admins ORDER BY id').all()).results });
+    case 'POST admins': { // пароль генерує сервер і показує один раз; 2FA за замовчуванням увімкнено
+      const email = String(b.email ?? '').trim().toLowerCase(), name = txt(1, 80)(b.name), role = oneOf('owner', 'manager')(b.role ?? 'manager');
+      if (!EMAIL.test(email) || email.length > 254) return fail('invalid_email'); if (name === BAD) return fail('invalid_name'); if (role === BAD) return fail('invalid_role');
+      const password = randomPassword(), secret = b.totp === false ? null : newTotpSecret();
+      try { const r = await db.prepare('INSERT INTO admins (email,name,password_hash,role,totp_secret) VALUES (?,?,?,?,?)').bind(email, name, await hashPassword(password), role, secret).run();
+        await audit(env, 'staff.create', 'admin', r.meta.last_row_id, { email, role, totp: !!secret });
+        return json({ ok: true, id: r.meta.last_row_id, password, totp_secret: secret, totp_uri: secret ? `otpauth://totp/BookingApp:${encodeURIComponent(email)}?secret=${secret}&issuer=BookingApp` : null }, 201);
+      } catch (e) { if (String(e).includes('UNIQUE')) return fail('email_taken', 409); throw e; }
+    }
+    case 'PATCH admins/:id': {
+      if (n === who.id) return fail('cannot_modify_self', 409); // себе не вимкнути й не понизити, щоб не втратити доступ
+      const cur = await db.prepare('SELECT email FROM admins WHERE id=?').bind(n).first<{ email: string }>(); if (!cur) return fail('not_found', 404);
+      const sets: string[] = [], vals: unknown[] = [], out: Record<string, unknown> = { ok: true }; let kill = false;
+      if ('name' in b) { const v = txt(1, 80)(b.name); if (v === BAD) return fail('invalid_name'); sets.push('name=?'); vals.push(v); }
+      if ('role' in b) { const v = oneOf('owner', 'manager')(b.role); if (v === BAD) return fail('invalid_role'); sets.push('role=?'); vals.push(v); }
+      if ('disabled' in b) { sets.push('disabled=?'); vals.push(b.disabled ? 1 : 0); if (b.disabled) kill = true; }
+      if (b.reset_password) { const pw = randomPassword(); sets.push('password_hash=?'); vals.push(await hashPassword(pw)); out.password = pw; kill = true; }
+      if (b.totp === 'new') { const s = newTotpSecret(); sets.push('totp_secret=?'); vals.push(s); out.totp_secret = s; out.totp_uri = `otpauth://totp/BookingApp:${encodeURIComponent(cur.email)}?secret=${s}&issuer=BookingApp`; kill = true; }
+      else if (b.totp === 'off') { sets.push('totp_secret=NULL'); kill = true; }
+      if (!sets.length) return fail('nothing_to_update');
+      await db.prepare(`UPDATE admins SET ${sets.join(',')} WHERE id=?`).bind(...vals, n).run();
+      if (kill) await db.prepare('DELETE FROM admin_sessions WHERE admin_id=?').bind(n).run(); // вимкнення, новий пароль чи 2FA завершують чинні входи
+      await audit(env, 'staff.update', 'admin', n, { fields: Object.keys(b) }); return json(out);
+    }
+    case 'DELETE admins/:id': {
+      if (n === who.id) return fail('cannot_modify_self', 409);
+      await db.prepare('DELETE FROM admin_sessions WHERE admin_id=?').bind(n).run();
+      const r = await db.prepare('DELETE FROM admins WHERE id=?').bind(n).run(); if (r.meta.changes !== 1) return fail('not_found', 404);
+      await audit(env, 'staff.delete', 'admin', n); return json({ ok: true });
+    }
+    case 'POST me/:id': { // свій пароль (лише для адмінів із бази; пароль власника лежить у змінних Cloudflare)
+      if (id !== 'password') return fail('not_found', 404);
+      if (who.id == null) return fail('owner_env', 409);
+      const cur = String(b.current ?? ''), next = String(b.password ?? '');
+      if (next.length < 12 || next.length > 200) return fail('invalid_password');
+      const row = await db.prepare('SELECT password_hash FROM admins WHERE id=?').bind(who.id).first<{ password_hash: string }>();
+      if (!row || !(await verifyPassword(cur, row.password_hash))) return fail('wrong_password', 403);
+      const me = await currentAdminHash(env, request);
+      await db.batch([db.prepare('UPDATE admins SET password_hash=? WHERE id=?').bind(await hashPassword(next), who.id), db.prepare('DELETE FROM admin_sessions WHERE admin_id=? AND token_hash<>?').bind(who.id, me)]);
+      await audit(env, 'staff.password', 'admin', who.id); return json({ ok: true });
     }
     case 'PUT featured': { // рекомендації на головній: порядок = порядок у масиві
       const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number).filter((x) => Number.isInteger(x) && x > 0))].slice(0, 48) : null;

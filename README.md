@@ -89,6 +89,7 @@ npm run db:migrate:remote    # база на Cloudflare
 | GET | `/api/properties?region&type&guests&min&max&in&out&q&sort&limit&offset` | каталог осель з фільтрами та вільними датами |
 | GET | `/api/properties/:slug` | повна картка оселі: опис, фото, зручності, рейтинг |
 | GET, POST, PUT, DELETE | `/api/admin/properties/:id/calendar`, `…/blocks`, `…/channel`, `…/channel/sync`, `…/channel/token`, `/api/admin/blocks/:id` | адмінка: закриті дати й зв'язок оселі з Booking.com (лише для адміна) |
+| GET | `/api/admin/export/bookings`, `…/users`, `…/guests` | CSV-експорт для адміна (бронювання з тими ж фільтрами, що й у списку; акаунти; гості без акаунта) |
 | GET | `/api/ical/:slug.ics?t=токен` | наш календар для booking.com (без персональних даних) |
 | GET | `/api/availability?slug&in&out&guests` | дані оселі, чи вільні дати, сума |
 | GET | `/api/availability?slug&busy=1` | зайняті періоди для календаря на сторінці оселі |

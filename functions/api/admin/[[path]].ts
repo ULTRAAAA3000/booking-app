@@ -67,6 +67,21 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
   const n = Number(id);
   const recalc = (pid: number) => db.prepare(`UPDATE properties SET rating_avg=COALESCE((SELECT ROUND(AVG(rating),2) FROM reviews WHERE property_id=?1 AND is_published=1),0),
     rating_count=(SELECT COUNT(*) FROM reviews WHERE property_id=?1 AND is_published=1) WHERE id=?1`).bind(pid);
+  const bkFilter = () => { // фільтр бронювань: спільний для списку й експорту
+    const w: string[] = [], v: unknown[] = [], s = (q.get('q') ?? '').trim();
+    if (q.get('status')) { w.push('b.status=?'); v.push(q.get('status')); }
+    if (q.get('property')) { w.push('b.property_id=?'); v.push(Number(q.get('property'))); }
+    if (q.get('from') && isDate(q.get('from') ?? '')) { w.push('b.check_out>=?'); v.push(q.get('from')); }
+    if (q.get('to') && isDate(q.get('to') ?? '')) { w.push('b.check_in<=?'); v.push(q.get('to')); }
+    { const f = likeSql(['b.guest_name', 'b.guest_email', 'b.guest_phone', 'u.name', 'u.email', 'upper(b.id)'], s); if (f) { w.push(f.sql); v.push(...f.vals); } }
+    return { wh: w.length ? 'WHERE ' + w.join(' AND ') : '', v };
+  };
+  // CSV для Excel: роздільник «;» (українська локаль), BOM для кирилиці; клітинки, що починаються з =, @ чи схожі на формулу, екрануються апострофом
+  const csv = (name: string, head: string[], rows: unknown[][]) => {
+    const cell = (x: unknown) => { let s = x == null ? '' : String(x); if (/^[=@\t\r]/.test(s) || /^[+-][^\d\s()-]/.test(s)) s = "'" + s; return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    return new Response('\uFEFF' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n'), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${name}-${kyivToday()}.csv"`, 'cache-control': 'no-store' } });
+  };
+  const uah = (m: number) => (m / 100).toFixed(2).replace('.', ',');
   const photoUrl = "COALESCE(url,'/img/'||r2_key)";
   const bkSelect = `SELECT b.id,substr(upper(b.id),1,8) AS ref,b.property_id,p.title,b.user_id,COALESCE(b.guest_name,u.name) AS name,COALESCE(b.guest_email,u.email) AS email,COALESCE(b.guest_phone,u.phone) AS phone,
     b.check_in,b.check_out,b.guests,b.total_minor,b.currency,b.status,b.payment_status,b.source,b.note,b.created_at FROM bookings b JOIN properties p ON p.id=b.property_id LEFT JOIN users u ON u.id=b.user_id`;
@@ -142,13 +157,7 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
     }
     // ================= БРОНЮВАННЯ =================
     case 'GET bookings': {
-      const { limit, offset } = page(q), w: string[] = [], v: unknown[] = [], s = (q.get('q') ?? '').trim();
-      if (q.get('status')) { w.push('b.status=?'); v.push(q.get('status')); }
-      if (q.get('property')) { w.push('b.property_id=?'); v.push(Number(q.get('property'))); }
-      if (q.get('from') && isDate(q.get('from') ?? '')) { w.push('b.check_out>=?'); v.push(q.get('from')); }
-      if (q.get('to') && isDate(q.get('to') ?? '')) { w.push('b.check_in<=?'); v.push(q.get('to')); }
-      { const f = likeSql(['b.guest_name', 'b.guest_email', 'b.guest_phone', 'u.name', 'u.email', 'upper(b.id)'], s); if (f) { w.push(f.sql); v.push(...f.vals); } }
-      const wh = w.length ? 'WHERE ' + w.join(' AND ') : '';
+      const { limit, offset } = page(q), { wh, v } = bkFilter();
       const total = (await db.prepare(`SELECT COUNT(*) AS n FROM bookings b LEFT JOIN users u ON u.id=b.user_id ${wh}`).bind(...v).first<{ n: number }>())?.n ?? 0;
       return json({ bookings: (await db.prepare(`${bkSelect} ${wh} ORDER BY b.created_at DESC LIMIT ? OFFSET ?`).bind(...v, limit, offset).all()).results, total });
     }
@@ -275,6 +284,31 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
     case 'POST properties/:id/channel/sync': {
       const r = await syncProperty(db, n); if (!r) return fail('no_import_url', 409);
       await audit(env, 'channel.sync', 'property', n, { status: r.status }); return json({ ok: !r.status.startsWith('error'), status: r.status });
+    }
+    // ================= ЕКСПОРТ CSV =================
+    case 'GET export/:id': { // :id = bookings | users | guests; до 20 000 рядків
+      if (id === 'bookings') { // ті самі фільтри, що й у списку бронювань
+      const { wh, v } = bkFilter(), ST: Record<string, string> = { pending: 'Очікує', confirmed: 'Підтверджено', cancelled: 'Скасовано', completed: 'Завершено' }, PS: Record<string, string> = { unpaid: 'Не оплачено', pending: 'Очікує оплати', paid: 'Оплачено', refunded: 'Повернено' };
+      const rows = (await db.prepare(`${bkSelect} ${wh} ORDER BY b.created_at DESC LIMIT 20000`).bind(...v).all<{ ref: string; created_at: string; status: string; payment_status: string; title: string; check_in: string; check_out: string; guests: number; total_minor: number; currency: string; name: string | null; email: string | null; phone: string | null; source: string; note: string | null }>()).results;
+      await audit(env, 'export', 'bookings', '-', { rows: rows.length });
+      return csv('bookings', ['Номер', 'Створено', 'Статус', 'Оплата', 'Оселя', 'Заїзд', 'Виїзд', 'Ночей', 'Гостей', 'Сума', 'Валюта', 'Гість', 'E-mail', 'Телефон', 'Джерело', 'Коментар'],
+        rows.map((r) => [r.ref, r.created_at.slice(0, 16).replace('T', ' '), ST[r.status] ?? r.status, PS[r.payment_status] ?? r.payment_status, r.title, r.check_in, r.check_out, nights(r.check_in, r.check_out), r.guests, uah(r.total_minor), r.currency, r.name, r.email, r.phone, r.source, r.note]));
+      }
+      if (id === 'users') {
+      const s = (q.get('q') ?? '').trim(), w = ['u.deleted_at IS NULL'], v: unknown[] = [];
+      { const f = likeSql(['u.name', 'u.email', 'u.phone'], s); if (f) { w.push(f.sql); v.push(...f.vals); } }
+      const rows = (await db.prepare(`SELECT u.name,u.email,u.phone,u.role,u.created_at,u.last_login_at,(SELECT COUNT(*) FROM bookings b WHERE b.user_id=u.id) AS bookings FROM users u WHERE ${w.join(' AND ')} ORDER BY u.created_at DESC LIMIT 20000`).bind(...v)
+        .all<{ name: string; email: string; phone: string | null; role: string; created_at: string; last_login_at: string | null; bookings: number }>()).results;
+      await audit(env, 'export', 'users', '-', { rows: rows.length });
+      return csv('users', ['Ім\'я', 'E-mail', 'Телефон', 'Роль', 'Бронювань', 'Реєстрація', 'Останній вхід'], rows.map((r) => [r.name, r.email.endsWith('.invalid') ? '' : r.email, r.phone, r.role, r.bookings, r.created_at.slice(0, 10), r.last_login_at ? r.last_login_at.slice(0, 16).replace('T', ' ') : '']));
+      }
+      if (id === 'guests') {
+      const rows = (await db.prepare(`SELECT guest_email AS email,MAX(guest_name) AS name,MAX(guest_phone) AS phone,COUNT(*) AS bookings,MAX(created_at) AS last_booking
+        FROM bookings WHERE user_id IS NULL AND guest_email IS NOT NULL GROUP BY guest_email ORDER BY last_booking DESC LIMIT 20000`).all<{ email: string; name: string | null; phone: string | null; bookings: number; last_booking: string }>()).results;
+      await audit(env, 'export', 'guests', '-', { rows: rows.length });
+      return csv('guests', ['Ім\'я', 'E-mail', 'Телефон', 'Бронювань', 'Останнє бронювання'], rows.map((r) => [r.name, r.email, r.phone, r.bookings, r.last_booking.slice(0, 10)]));
+      }
+      return fail('not_found', 404);
     }
     case 'PUT featured': { // рекомендації на головній: порядок = порядок у масиві
       const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number).filter((x) => Number.isInteger(x) && x > 0))].slice(0, 48) : null;

@@ -1,6 +1,6 @@
 .sw2{max-width:1280px;margin:0 auto;padding:104px clamp(16px,4vw,48px) 80px}
 .kh{font:400 clamp(30px,3.4vw,46px) 'Playfair Display',serif;margin-bottom:22px}
-.flt{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;background:#fff;border-radius:22px;box-shadow:0 18px 60px rgba(120,70,60,.12);padding:20px 20px 8px;position:sticky;top:84px;z-index:20;margin-bottom:22px}
+.flt{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;background:#fff;border-radius:22px;box-shadow:0 18px 60px rgba(120,70,60,.12);padding:20px 20px 8px;position:relative;z-index:20;margin-bottom:22px} /* без sticky: з рядом зручностей панель стала високою й закривала б список під час прокрутки */
 .flt .afi{margin:0 0 12px}.flt .afi small{margin-bottom:4px}.flt .afi input,.flt .afi select{height:46px;font-size:14px;padding:0 12px}
 .cnt{font-size:14px;color:var(--mu);margin:0 4px 16px;min-height:20px}
 .sk{aspect-ratio:203/268;border-radius:12px;background:linear-gradient(100deg,#efe2d9 30%,#f8eee7 50%,#efe2d9 70%) 0 0/300% 100%;animation:skl 1.3s linear infinite}@keyframes skl{to{background-position:-300% 0}}
@@ -10,10 +10,10 @@
 .ftg{display:none}
 @media(max-width:700px){.sw2{padding-top:84px}.ftg{display:flex;justify-content:space-between;align-items:center;width:100%;height:50px;padding:0 18px;border-radius:16px;background:#fff;box-shadow:0 10px 30px rgba(120,70,60,.12);font-weight:600;font-size:15px;margin-bottom:12px}
 .flt{display:none;grid-template-columns:1fr 1fr;padding:16px 16px 4px}.flt.o{display:grid}.flt .afi:first-child{grid-column:1/-1}.sw2 .grid{gap:12px}}
-.flt .am{grid-column:1/-1;margin:0 0 12px}.flt .am small{display:block;font-size:12px;color:var(--lm);margin-bottom:8px}
-.amc{display:flex;flex-wrap:wrap;gap:8px}.amc label{cursor:pointer;position:relative}.amc input{position:absolute;opacity:0;pointer-events:none}
-.amc span{display:inline-block;padding:7px 14px;border-radius:18px;border:1.4px solid #e5d6cc;font-size:13px;font-weight:500;transition:background .25s var(--ease),color .25s var(--ease)}
-.amc label:hover span{border-color:var(--ink)}.amc input:checked+span{background:#000;color:#fff;border-color:#000}.amc input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.flt .fam{grid-column:1/-1;margin:0 0 12px}.flt .fam small{display:block;font-size:12px;color:var(--lm);margin-bottom:8px}
+.famc{display:flex;flex-wrap:wrap;gap:8px}.famc label{cursor:pointer;position:relative}.famc input{position:absolute;opacity:0;pointer-events:none}
+.famc span{display:inline-block;padding:7px 14px;border-radius:18px;border:1.4px solid #e5d6cc;font-size:13px;font-weight:500;transition:background .25s var(--ease),color .25s var(--ease)}
+.famc label:hover span{border-color:var(--ink)}.famc input:checked+span{background:#000;color:#fff;border-color:#000}.famc input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
 .vw{display:inline-flex;gap:4px;background:#fff;border-radius:24px;padding:4px;box-shadow:0 10px 30px rgba(120,70,60,.12);margin:-8px 0 16px}
 .vw button{height:38px;padding:0 20px;border-radius:19px;font-weight:600;font-size:14px;color:var(--mu);transition:background .25s var(--ease),color .25s var(--ease)}.vw button.on{background:#000;color:#fff}
 #mp{position:relative;z-index:1;isolation:isolate;margin-bottom:22px}#mpm{height:min(68vh,560px);border-radius:22px;overflow:hidden;box-shadow:0 18px 60px rgba(120,70,60,.12);background:#efe2d9}

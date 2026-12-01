@@ -25,7 +25,7 @@ $("#rvf").addEventListener("submit",async e=>{e.preventDefault();const f=e.targe
 if(!rating){er.textContent=EM.invalid_rating;return}
 btn.disabled=true;const x=await g.fields(f);let r,d={};try{const resp=await fetch("/api/reviews",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({slug,rating,body:f.elements.body.value,name:f.elements.name.value,...x})});d=await resp.json().catch(()=>({}));r=resp}catch(err){r={ok:false};d={error:"network"}}
 g.reset();btn.disabled=false;if(!r.ok){er.textContent=EM[d.error]||"Щось пішло не так. Спробуйте ще раз.";return}
-f.elements.body.value="";rating=0;$("#rvz").querySelectorAll("button").forEach(z=>z.classList.remove("on"));$("#rvk").textContent=d.verified?"Дякуємо! Відгук опубліковано з позначкою підтвердженого бронювання.":"Дякуємо! Ваш відгук опубліковано.";await load(true)});
+f.elements.body.value="";rating=0;$("#rvz").querySelectorAll("button").forEach(z=>z.classList.remove("on"));$("#rvk").textContent=d.pending?"Дякуємо! Відгук з'явиться на сторінці після перевірки.":d.verified?"Дякуємо! Відгук опубліковано з позначкою підтвердженого бронювання.":"Дякуємо! Ваш відгук опубліковано.";await load(true)});
 load(true);
 };
 })();

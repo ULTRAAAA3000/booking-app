@@ -117,6 +117,15 @@ export function ownerCancelMail(origin: string, b: Stay & { name: string; by: 'g
   };
 }
 
+export function ownerReviewMail(origin: string, b: { title: string; author: string; rating: number; body: string | null }) {
+  const r: [string, string][] = [['Оселя', b.title], ['Автор', b.author], ['Оцінка', '★'.repeat(b.rating) + ` (${b.rating}/5)`], ['Текст', b.body || '—']];
+  return {
+    subject: `Відгук чекає перевірки: ${b.title}`,
+    html: layout('Новий відгук на модерації', `${rows(r)}<p style="font-size:13px">Відгук від гостя без акаунта не показується на сайті, доки ви його не схвалите.</p>`, { href: `${origin}/admin#reviews`, label: 'Перевірити відгук' }),
+    text: r.map(([k, v]) => `${k}: ${v}`).join('\n') + `\n\nСхвалити або видалити: ${origin}/admin#reviews`,
+  };
+}
+
 // ---- повідомлення з форми контактів нам ----
 export const TOPICS: Record<string, string> = { booking: 'Бронювання', stay: 'Питання про оселю', host: 'Розмістити оселю', other: 'Інше' };
 export function contactMail(m: { name: string; email: string; phone: string; topic: string; message: string }) {

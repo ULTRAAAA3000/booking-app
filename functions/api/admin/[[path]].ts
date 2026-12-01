@@ -334,9 +334,11 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       const { limit, offset } = page(q), w: string[] = [], v: unknown[] = [];
       if (q.get('property')) { w.push('r.property_id=?'); v.push(Number(q.get('property'))); }
       if (q.get('rating')) { w.push('r.rating=?'); v.push(Number(q.get('rating'))); }
+      const st = q.get('status'); if (st === 'pending') w.push('r.pending=1'); else if (st === 'hidden') w.push('r.is_published=0 AND r.pending=0'); else if (st === 'published') w.push('r.is_published=1');
       const wh = w.length ? 'WHERE ' + w.join(' AND ') : '';
-      return json({ reviews: (await db.prepare(`SELECT r.id,r.property_id,p.title,COALESCE(r.author_name,u.name,'Гість') AS author,r.user_id,r.rating,r.body,r.verified,r.is_published,r.created_at
-        FROM reviews r JOIN properties p ON p.id=r.property_id LEFT JOIN users u ON u.id=r.user_id ${wh} ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?`).bind(...v, limit, offset).all()).results });
+      const pending = (await db.prepare('SELECT COUNT(*) AS n FROM reviews WHERE pending=1').first<{ n: number }>())?.n ?? 0;
+      return json({ pending, reviews: (await db.prepare(`SELECT r.id,r.property_id,p.title,COALESCE(r.author_name,u.name,'Гість') AS author,r.user_id,r.rating,r.body,r.verified,r.is_published,r.pending,r.created_at
+        FROM reviews r JOIN properties p ON p.id=r.property_id LEFT JOIN users u ON u.id=r.user_id ${wh} ORDER BY r.pending DESC,r.created_at DESC,r.id DESC LIMIT ? OFFSET ?`).bind(...v, limit, offset).all()).results });
     }
     case 'POST reviews': {
       const pid = Number(b.property_id), rt = int(1, 5)(b.rating), nm = txt(2, 60)(b.author_name), bd = txt(0, 1000, true)(b.body);
@@ -350,6 +352,7 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       const cur = await db.prepare('SELECT property_id FROM reviews WHERE id=?').bind(n).first<{ property_id: number }>(); if (!cur) return fail('not_found', 404);
       const r = collect(b, { author_name: txt(2, 60), rating: int(1, 5), body: txt(0, 1000, true), verified: flag, is_published: flag });
       if (typeof r === 'string') return fail(r); if (!r.sets.length) return fail('nothing_to_update');
+      if ('is_published' in b) r.sets.push('pending=0'); // будь-яке рішення (показати чи сховати) знімає відгук із черги модерації
       await db.prepare(`UPDATE reviews SET ${r.sets.join(',')} WHERE id=?`).bind(...r.vals, n).run(); await recalc(cur.property_id).run(); await audit(env, 'review.update', 'review', n, Object.keys(b)); return json({ ok: true });
     }
     case 'DELETE reviews/:id': {

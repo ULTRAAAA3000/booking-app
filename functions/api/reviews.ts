@@ -1,5 +1,6 @@
 import { Env, json, fail, ready, sameOrigin, body, str, needUser, currentUser, kyivToday } from '../_lib/core';
 import { protect, rateLimit } from '../_lib/guard';
+import { notifyOwner, ownerReviewMail } from '../_lib/mail';
 
 // GET ?slug=...&limit&offset -> публічні відгуки оселі. Без slug -> мої відгуки (потрібен вхід).
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
@@ -21,7 +22,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
 
 // Відгук може залишити будь-хто: із акаунтом ім'я береться з акаунта, без акаунта потрібно вказати ім'я.
 // Якщо в користувача є завершене бронювання цієї оселі, відгук позначається як підтверджений.
-export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
+// Відгук без акаунта спершу потрапляє на модерацію (pending) і з'являється на сайті після схвалення в адмінці; власнику йде сповіщення.
+export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUntil }) => {
   const bad = ready(env); if (bad) return bad;
   if (!sameOrigin(request)) return fail('forbidden', 403);
   const b = await body(request); if (!b) return fail('invalid_body');
@@ -31,7 +33,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
   const rating = Number(b.rating), text = str(b, 'body').slice(0, 1000);
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) return fail('invalid_rating');
   const today = kyivToday();
-  let propertyId: number, bookingId: string | null = null;
+  let propertyId: number, bookingId: string | null = null, title = '';
   const bid = str(b, 'booking_id');
   if (bid) { // з кабінету: відгук до конкретного бронювання
     if (!user) return fail('unauthorized', 401);
@@ -39,9 +41,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
     if (!bk) return fail('cannot_review', 409);
     propertyId = bk.property_id; bookingId = bk.id;
   } else {
-    const p = await env.DB.prepare('SELECT id FROM properties WHERE slug=? AND is_published=1 AND deleted_at IS NULL').bind(str(b, 'slug')).first<{ id: number }>();
+    const p = await env.DB.prepare('SELECT id,title FROM properties WHERE slug=? AND is_published=1 AND deleted_at IS NULL').bind(str(b, 'slug')).first<{ id: number; title: string }>();
     if (!p) return fail('not_found', 404);
-    propertyId = p.id;
+    propertyId = p.id; title = p.title;
     if (user) {
       const bk = await env.DB.prepare(`SELECT b.id FROM bookings b WHERE b.user_id=? AND b.property_id=? AND b.status IN ('confirmed','completed') AND b.check_out<=?
         AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id=b.id) ORDER BY b.check_out DESC LIMIT 1`).bind(user.id, propertyId, today).first<{ id: string }>();
@@ -55,14 +57,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
     if (text.length < 10) return fail('review_too_short');
   }
   name = name.slice(0, 60);
+  const pending = !user; // анонімний відгук не публікується без перевірки
   try {
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO reviews (property_id,user_id,booking_id,rating,body,author_name,verified) VALUES (?,?,?,?,?,?,?)')
-        .bind(propertyId, user?.id ?? null, bookingId, rating, text || null, name, bookingId ? 1 : 0),
-      env.DB.prepare(`UPDATE properties SET rating_avg=(SELECT ROUND(AVG(rating),2) FROM reviews WHERE property_id=?1 AND is_published=1),
+      env.DB.prepare('INSERT INTO reviews (property_id,user_id,booking_id,rating,body,author_name,verified,is_published,pending) VALUES (?,?,?,?,?,?,?,?,?)')
+        .bind(propertyId, user?.id ?? null, bookingId, rating, text || null, name, bookingId ? 1 : 0, pending ? 0 : 1, pending ? 1 : 0),
+      env.DB.prepare(`UPDATE properties SET rating_avg=COALESCE((SELECT ROUND(AVG(rating),2) FROM reviews WHERE property_id=?1 AND is_published=1),0),
         rating_count=(SELECT COUNT(*) FROM reviews WHERE property_id=?1 AND is_published=1) WHERE id=?1`).bind(propertyId),
     ]);
   } catch (e) { if (String(e).includes('UNIQUE')) return fail('already_reviewed', 409); throw e; }
   const p = await env.DB.prepare('SELECT rating_avg,rating_count FROM properties WHERE id=?').bind(propertyId).first<{ rating_avg: number; rating_count: number }>();
-  return json({ ok: true, avg: p?.rating_avg ?? 0, count: p?.rating_count ?? 0, verified: !!bookingId }, 201);
+  if (pending) waitUntil(notifyOwner(env, ownerReviewMail(new URL(request.url).origin, { title, author: name, rating, body: text || null })));
+  return json({ ok: true, avg: p?.rating_avg ?? 0, count: p?.rating_count ?? 0, verified: !!bookingId, pending }, 201);
 };

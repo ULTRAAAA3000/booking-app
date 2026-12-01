@@ -108,8 +108,9 @@ export function ownerBookingMail(origin: string, b: Stay & { name: string; email
     text: r.map(([k, v]) => `${k}: ${v}`).join('\n'),
   };
 }
-export function ownerCancelMail(origin: string, b: Stay & { name: string; by: 'guest' }) {
-  const r: [string, string][] = [['Номер', b.ref], ['Оселя', b.title], ['Заїзд', fd(b.check_in)], ['Виїзд', fd(b.check_out)], ['Гість', b.name], ['Сума', money(b.total_minor, b.currency)]];
+export function ownerCancelMail(origin: string, b: Stay & { name: string; by: 'guest'; fee_minor?: number }) {
+  const r: [string, string][] = [['Номер', b.ref], ['Оселя', b.title], ['Заїзд', fd(b.check_in)], ['Виїзд', fd(b.check_out)], ['Гість', b.name], ['Сума', money(b.total_minor, b.currency)],
+    ...(b.fee_minor ? [['Штраф за скасування', money(b.fee_minor, b.currency)] as [string, string]] : [])];
   return {
     subject: `Скасовано бронь ${b.ref}: ${b.title}`,
     html: layout('Гість скасував бронювання', `${rows(r)}<p style="font-size:13px">Дати знову вільні, календар для booking.com оновиться автоматично.</p>`, { href: `${origin}/admin`, label: 'Відкрити адмінку' }),

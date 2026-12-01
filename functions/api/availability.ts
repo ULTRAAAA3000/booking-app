@@ -1,4 +1,4 @@
-import { Env, json, fail, ready, getProperty, checkStay, isFree, nights, kyivToday } from '../_lib/core';
+import { Env, json, fail, ready, getProperty, checkStay, isFree, quote, cancelText, kyivToday } from '../_lib/core';
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const bad = ready(env); if (bad) return bad;
@@ -15,6 +15,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   if (!a || !b) return json({ property, available: null });
   const reason = checkStay(p, a, b, Number(q.get('guests') ?? 1));
   if (reason) return json({ property, available: false, reason });
-  const free = await isFree(env, p.id, a, b), n = nights(a, b);
-  return json({ property, available: free, reason: free ? null : 'dates_unavailable', nights: n, total_minor: n * p.price_minor });
+  const free = await isFree(env, p.id, a, b), qt = await quote(env, p, a, b);
+  return json({ property, available: free, reason: free ? null : 'dates_unavailable', ...qt, cancel_text: cancelText(p) }); // nights, base_minor, discount_*, total_minor, breakdown
 };

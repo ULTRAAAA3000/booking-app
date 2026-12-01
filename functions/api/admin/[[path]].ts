@@ -1,4 +1,4 @@
-import { Env, json, fail, ready, sameOrigin, EMAIL, PHONE, isDate, nights, kyivToday, likeSql } from '../../_lib/core';
+import { Env, json, fail, ready, sameOrigin, EMAIL, PHONE, isDate, nights, kyivToday, likeSql, quote } from '../../_lib/core';
 import { rateLimit, captchaOn } from '../../_lib/guard';
 import { syncProperty } from '../../_lib/ical';
 import { adminConfigured, checkAdminCredentials, startAdminSession, endAdminSession, requireAdmin, logAdmin, audit, currentAdminHash } from '../../_lib/admin';
@@ -18,6 +18,7 @@ const PROP: Record<string, V> = {
   max_guests: int(1, 50), bedrooms: int(0, 50, true), beds: int(0, 50, true), bathrooms: int(0, 50, true), area_m2: int(0, 10000, true), address: txt(0, 200, true),
   lat: num(-90, 90, true), lng: num(-180, 180, true), check_in_time: TIME, check_out_time: TIME, min_nights: int(1, 365), max_nights: int(1, 365, true),
   host_name: txt(0, 80, true), is_published: flag, featured: flag, featured_order: int(0, 100000),
+  discount_week_pct: int(0, 90), discount_month_pct: int(0, 90), cancel_free_days: int(0, 60), cancel_fee_pct: int(0, 100),
 };
 // Збирає SET-частину з дозволених полів; при помилці повертає код 'invalid_<поле>'.
 function collect(b: B, spec: Record<string, V>): { sets: string[]; vals: unknown[] } | string {
@@ -174,8 +175,8 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       const sets = [...r.sets], vals = [...r.vals];
       if ('total' in b) { const t = num(0, 1e8)(b.total); if (t === BAD) return fail('invalid_total'); sets.push('total_minor=?'); vals.push(Math.round((t as number) * 100)); }
       else if ('check_in' in b || 'check_out' in b || 'property_id' in b) {
-        const p = await db.prepare('SELECT price_minor FROM properties WHERE id=?').bind(Number(b.property_id ?? cur.property_id)).first<{ price_minor: number }>();
-        if (!p) return fail('not_found', 404); sets.push('total_minor=?'); vals.push(p.price_minor * nights(ci, co));
+        const p = await db.prepare('SELECT id,price_minor,discount_week_pct,discount_month_pct FROM properties WHERE id=?').bind(Number(b.property_id ?? cur.property_id)).first<{ id: number; price_minor: number; discount_week_pct: number; discount_month_pct: number }>();
+        if (!p) return fail('not_found', 404); sets.push('total_minor=?'); vals.push((await quote(env, p, ci, co)).total_minor); // з урахуванням сезонних цін і знижки
       }
       if ('status' in b) { sets.push(b.status === 'cancelled' ? `cancelled_at=${NOW}` : 'cancelled_at=NULL'); }
       if (!sets.length) return fail('nothing_to_update');
@@ -183,7 +184,7 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       await audit(env, 'booking.update', 'booking', id, b); return json({ ok: true });
     }
     case 'POST bookings': { // ручне бронювання (наприклад, за телефоном)
-      const p = await db.prepare('SELECT id,price_minor,currency FROM properties WHERE id=? AND deleted_at IS NULL').bind(Number(b.property_id)).first<{ id: number; price_minor: number; currency: string }>();
+      const p = await db.prepare('SELECT id,price_minor,currency,discount_week_pct,discount_month_pct FROM properties WHERE id=? AND deleted_at IS NULL').bind(Number(b.property_id)).first<{ id: number; price_minor: number; currency: string; discount_week_pct: number; discount_month_pct: number }>();
       if (!p) return fail('not_found', 404);
       const ci = String(b.check_in ?? ''), co = String(b.check_out ?? '');
       if (!isDate(ci) || !isDate(co) || co <= ci) return fail('invalid_dates');
@@ -192,7 +193,7 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       const u = await db.prepare('SELECT id FROM users WHERE email=? AND deleted_at IS NULL').bind(email).first<{ id: string }>();
       const nid = crypto.randomUUID();
       try { await db.prepare(`INSERT INTO bookings (id,property_id,user_id,check_in,check_out,guests,total_minor,currency,source,guest_name,guest_email,guest_phone,note) VALUES (?,?,?,?,?,?,?,?,'admin',?,?,?,?)`)
-        .bind(nid, p.id, u?.id ?? null, ci, co, guests, p.price_minor * nights(ci, co), p.currency, name, email, phone || null, txt(0, 500, true)(b.note) === BAD ? null : txt(0, 500, true)(b.note)).run(); }
+        .bind(nid, p.id, u?.id ?? null, ci, co, guests, (await quote(env, p, ci, co)).total_minor, p.currency, name, email, phone || null, txt(0, 500, true)(b.note) === BAD ? null : txt(0, 500, true)(b.note)).run(); }
       catch (e) { if (String(e).includes('dates_unavailable')) return fail('dates_unavailable', 409); throw e; }
       await audit(env, 'booking.create', 'booking', nid); return json({ ok: true, id: nid }, 201);
     }
@@ -309,6 +310,20 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       return csv('guests', ['Ім\'я', 'E-mail', 'Телефон', 'Бронювань', 'Останнє бронювання'], rows.map((r) => [r.name, r.email, r.phone, r.bookings, r.last_booking.slice(0, 10)]));
       }
       return fail('not_found', 404);
+    }
+    // ----- сезонні ціни -----
+    case 'GET properties/:id/prices': return json({ rules: (await db.prepare('SELECT id,name,start_date,end_date,price_minor FROM price_rules WHERE property_id=? AND end_date>=? ORDER BY start_date,id LIMIT 200').bind(n, kyivToday()).all()).results });
+    case 'POST properties/:id/prices': { // ціна за ніч на період: ночі від start_date до end_date включно
+      const name = txt(1, 60)(b.name), from = String(b.start_date ?? ''), to = String(b.end_date ?? ''), price = num(0, 1e7)(b.price);
+      if (name === BAD) return fail('invalid_name'); if (price === BAD) return fail('invalid_price');
+      if (!isDate(from) || !isDate(to) || to < from || nights(from, to) > 730) return fail('invalid_dates');
+      if (!(await db.prepare('SELECT 1 AS x FROM properties WHERE id=? AND deleted_at IS NULL').bind(n).first())) return fail('not_found', 404);
+      const res = await db.prepare('INSERT INTO price_rules (property_id,name,start_date,end_date,price_minor) VALUES (?,?,?,?,?)').bind(n, name, from, to, Math.round((price as number) * 100)).run();
+      await audit(env, 'price.create', 'property', n, { from, to, price }); return json({ ok: true, id: res.meta.last_row_id }, 201);
+    }
+    case 'DELETE prices/:id': {
+      const k = await db.prepare('SELECT property_id FROM price_rules WHERE id=?').bind(n).first<{ property_id: number }>(); if (!k) return fail('not_found', 404);
+      await db.prepare('DELETE FROM price_rules WHERE id=?').bind(n).run(); await audit(env, 'price.delete', 'property', k.property_id, { id: n }); return json({ ok: true });
     }
     case 'PUT featured': { // рекомендації на головній: порядок = порядок у масиві
       const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number).filter((x) => Number.isInteger(x) && x > 0))].slice(0, 48) : null;

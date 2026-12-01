@@ -1,6 +1,7 @@
 export interface Env { DB: D1Database; SESSION_SECRET: string; TURNSTILE_SECRET?: string; TURNSTILE_SITE_KEY?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; TELEGRAM_BOT_TOKEN?: string; RESEND_API_KEY?: string; MAIL_FROM?: string; CONTACT_TO?: string; NOTIFY_TO?: string; NOTIFY_TELEGRAM_CHAT_ID?: string; PUBLIC_EMAIL?: string; PUBLIC_PHONE?: string; PUBLIC_TELEGRAM?: string; PUBLIC_ADDRESS?: string; ADMIN_EMAIL_HASH?: string; ADMIN_PASSWORD_HASH?: string; ADMIN_TOTP_SECRET?: string; IMAGES?: R2Bucket }
 export interface User { id: string; name: string; email: string; role: string; verified: boolean }
-export interface Property { id: number; slug: string; title: string; region: string; cover: string; price_minor: number; currency: string; max_guests: number; min_nights: number; max_nights: number | null }
+export interface Property { id: number; slug: string; title: string; region: string; cover: string; price_minor: number; currency: string; max_guests: number; min_nights: number; max_nights: number | null;
+  discount_week_pct: number; discount_month_pct: number; cancel_free_days: number; cancel_fee_pct: number }
 
 const enc = new TextEncoder();
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -69,9 +70,33 @@ export const kyivToday = () => new Date().toLocaleDateString('sv-SE', { timeZone
 export const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 export const nights = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 export const getProperty = (env: Env, slug: string) =>
-  env.DB.prepare(`SELECT p.id,p.slug,p.title,p.price_minor,p.currency,p.max_guests,p.min_nights,p.max_nights,r.name AS region,
+  env.DB.prepare(`SELECT p.id,p.slug,p.title,p.price_minor,p.currency,p.max_guests,p.min_nights,p.max_nights,p.discount_week_pct,p.discount_month_pct,p.cancel_free_days,p.cancel_fee_pct,r.name AS region,
     COALESCE((SELECT COALESCE(url,'/img/'||r2_key) FROM property_photos WHERE property_id=p.id ORDER BY is_cover DESC,sort_order LIMIT 1),'') AS cover
     FROM properties p JOIN regions r ON r.id=p.region_id WHERE p.slug=? AND p.is_published=1 AND p.deleted_at IS NULL`).bind(slug).first<Property>();
+export const addDays = (s: string, n: number) => new Date(Date.parse(s) + n * 864e5).toISOString().slice(0, 10);
+
+// ---- ціна: сезонні правила, знижка за тривалість ----
+export interface Quote { nights: number; base_minor: number; discount_pct: number; discount_minor: number; total_minor: number; breakdown: { nights: number; price_minor: number }[] }
+export async function quote(env: Env, p: { id: number; price_minor: number; discount_week_pct: number; discount_month_pct: number }, a: string, b: string): Promise<Quote> {
+  const n = nights(a, b);
+  const rules = (await env.DB.prepare('SELECT start_date,end_date,price_minor FROM price_rules WHERE property_id=? AND end_date>=? AND start_date<? ORDER BY id DESC').bind(p.id, a, b).all<{ start_date: string; end_date: string; price_minor: number }>()).results;
+  const breakdown: Quote['breakdown'] = []; let base = 0;
+  for (let i = 0; i < n; i++) { // ціна кожної ночі: правило сезону (останнє додане) або базова; сусідні ночі з однаковою ціною зводяться в один рядок
+    const d = addDays(a, i), r = rules.find((x) => x.start_date <= d && d <= x.end_date), price = r ? r.price_minor : p.price_minor, last = breakdown[breakdown.length - 1];
+    base += price; if (last && last.price_minor === price) last.nights++; else breakdown.push({ nights: 1, price_minor: price });
+  }
+  const pct = Math.max(n >= 7 ? p.discount_week_pct : 0, n >= 28 ? p.discount_month_pct : 0), discount = Math.round(base * pct / 100);
+  return { nights: n, base_minor: base, discount_pct: pct, discount_minor: discount, total_minor: base - discount, breakdown };
+}
+
+// ---- правила скасування ----
+const dayWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'добу' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'доби' : 'діб');
+export const cancelText = (p: { cancel_free_days: number; cancel_fee_pct: number }) => p.cancel_fee_pct > 0 && p.cancel_free_days >= 2
+  ? `Безкоштовне скасування за ${p.cancel_free_days} ${dayWord(p.cancel_free_days)} до заїзду; пізніше утримується ${p.cancel_fee_pct}% вартості бронювання.`
+  : 'Безкоштовне скасування до дати заїзду.';
+// Штраф за скасування сьогодні: лише якщо до заїзду лишається менше cancel_free_days діб.
+export const cancelFee = (p: { cancel_free_days: number; cancel_fee_pct: number }, checkIn: string, total: number) =>
+  p.cancel_fee_pct > 0 && nights(kyivToday(), checkIn) < p.cancel_free_days ? Math.round(total * p.cancel_fee_pct / 100) : 0;
 export function checkStay(p: Property, a: string, b: string, guests: number): string | null {
   if (!isDate(a) || !isDate(b) || b <= a) return 'invalid_dates';
   if (a < kyivToday()) return 'past_date';

@@ -74,7 +74,6 @@ npm run db:migrate:remote    # база на Cloudflare
 | Метод | Шлях | Що робить |
 |---|---|---|
 | GET | `/api/config` | публічні налаштування для браузера (ключ Turnstile, Google, id бота Telegram, чи працює пошта, публічні контакти) |
-| GET | `/api/config` | публічні налаштування для браузера (ключ Turnstile) |
 | * | `/api/admin/*` | API адмінки (лише з сесією адміна), див. [`docs/admin.md`](docs/admin.md) |
 | POST | `/api/track` | події аналітики воронки (без cookie та IP) |
 | GET | `/img/properties/…` | фото осель із R2 (основні `<uuid>.webp` і мініатюри `<uuid>-t.webp`) |
@@ -99,7 +98,6 @@ npm run db:migrate:remote    # база на Cloudflare
 | GET | `/api/availability?slug&busy=1` | зайняті періоди для календаря на сторінці оселі |
 | POST | `/api/bookings` | створити бронювання (з акаунтом або без) |
 | GET | `/api/bookings` | мої бронювання (потрібен вхід) |
-
 | GET, POST | `/api/bookings/manage` | гість без акаунта: `GET ?t=токен` показує бронювання (без персональних даних), `POST { token, confirm_fee? }` скасовує майбутнє |
 | POST | `/api/bookings/cancel` | скасувати майбутнє бронювання (`{ id, confirm_fee? }`; якщо діє штраф, спершу `409 fee_required` із сумою) |
 | GET, POST, DELETE | `/api/admin/properties/:id/prices`, `/api/admin/prices/:id` | сезонні ціни оселі (лише адмін) |
@@ -110,7 +108,7 @@ npm run db:migrate:remote    # база на Cloudflare
 | POST | `/api/account/password` | зміна пароля (інші пристрої розлогінюються) |
 | GET, DELETE | `/api/account/sessions` | активні входи / вийти на інших пристроях |
 
-Сервер сам рахує суму й перевіряє дати, гостей та доступність; подвійну бронь додатково блокує тригер у базі. Листи поки не надсилаються, оплати немає.
+Сервер сам рахує суму й перевіряє дати, гостей та доступність; подвійну бронь додатково блокує тригер у базі. Підтвердження приходить на e-mail гостя (якщо підключено пошту, див. нижче), власнику йде сповіщення; онлайн-оплати поки немає.
 
 ## Налаштування Cloudflare
 1. `npm run db:create` → `database_id` у `wrangler.toml` (розкоментувати блок D1) → `npm run db:migrate:remote`.

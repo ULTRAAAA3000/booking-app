@@ -4,6 +4,6 @@ import { Env, json } from './_lib/core';
 export const onRequest: PagesFunction<Env> = async ({ next, request }) => {
   try { return await next(); } catch (e) {
     console.error('api', request.method, new URL(request.url).pathname, e);
-    return json({ error: 'server_error', detail: String(e).slice(0, 200) }, 500); // ТИМЧАСОВО: текст помилки для діагностики, прибрати після виправлення
+    return json({ error: 'server_error' }, 500);
   }
 };

@@ -5,7 +5,7 @@ const SORT: Record<string, string> = {
   rating: 'p.rating_avg DESC,p.rating_count DESC,p.id', popular: 'p.rating_count DESC,p.id',
 };
 
-// Каталог: фільтри за регіоном, типом, гістьми, ціною (грн), текстом і вільними датами.
+// Каталог: фільтри за регіоном, типом, гістьми, ціною (грн), зручностями (amenities=wifi,sauna: потрібні всі), текстом і вільними датами.
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const bad = ready(env); if (bad) return bad;
   const q = new URL(request.url).searchParams;
@@ -17,6 +17,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const min = Number(q.get('min')), max = Number(q.get('max'));
   if (min > 0) { w.push('p.price_minor>=?'); v.push(Math.round(min * 100)); }
   if (max > 0) { w.push('p.price_minor<=?'); v.push(Math.round(max * 100)); }
+  for (const code of (q.get('amenities') ?? '').split(',').map((x) => x.trim()).filter((x) => /^[a-z0-9_-]{1,40}$/.test(x)).slice(0, 8)) {
+    w.push('EXISTS (SELECT 1 FROM property_amenities pa JOIN amenities am ON am.id=pa.amenity_id WHERE pa.property_id=p.id AND am.code=?)'); v.push(code);
+  }
   const lk = likeSql(['p.title', 'r.name'], q.get('q') ?? '');
   if (lk) { w.push(lk.sql); v.push(...lk.vals); }
   const a = q.get('in') ?? '', b = q.get('out') ?? '';
@@ -34,5 +37,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
       ${from} ORDER BY ${SORT[q.get('sort') ?? ''] ?? SORT.recommended} LIMIT ? OFFSET ?`).bind(...v, limit, offset).all();
   const regions = (await env.DB.prepare('SELECT slug,name FROM regions ORDER BY sort_order,name').all()).results;
   const types = (await env.DB.prepare('SELECT DISTINCT type FROM properties WHERE is_published=1 AND deleted_at IS NULL ORDER BY type').all()).results.map((r) => (r as { type: string }).type);
-  return json({ items: results, total: total?.n ?? 0, regions, types });
+  const amenities = (await env.DB.prepare(`SELECT a.code,a.name_uk AS name FROM amenities a WHERE EXISTS (SELECT 1 FROM property_amenities pa JOIN properties p ON p.id=pa.property_id
+    WHERE pa.amenity_id=a.id AND p.is_published=1 AND p.deleted_at IS NULL) ORDER BY a.name_uk`).all()).results;
+  return json({ items: results, total: total?.n ?? 0, regions, types, amenities });
 };

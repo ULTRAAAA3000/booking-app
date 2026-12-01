@@ -86,7 +86,7 @@ npm run db:migrate:remote    # база на Cloudflare
 | GET | `/api/auth/link/use?t=токен` | що це за посилання (`login` / `reset`), не витрачаючи його; для сторінки `link.html` |
 | POST | `/api/auth/link/use` | витратити посилання: `{ token }` для входу, `{ token, password }` для нового пароля; повертає користувача й ставить сесію |
 | POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | e-mail + пароль, сесія в HttpOnly-cookie |
-| GET | `/api/properties?region&type&guests&min&max&in&out&q&sort&limit&offset` | каталог осель з фільтрами та вільними датами |
+| GET | `/api/properties?region&type&guests&min&max&amenities&in&out&q&sort&limit&offset` | каталог осель з фільтрами та вільними датами; `amenities=wifi,sauna` (коди зручностей, потрібні всі), у відповіді також список зручностей для фільтра |
 | GET | `/api/properties/:slug` | повна картка оселі: опис, фото, зручності, рейтинг |
 | GET, POST, PUT, DELETE | `/api/admin/properties/:id/calendar`, `…/blocks`, `…/channel`, `…/channel/sync`, `…/channel/token`, `/api/admin/blocks/:id` | адмінка: закриті дати й зв'язок оселі з Booking.com (лише для адміна) |
 | GET | `/api/admin/export/bookings`, `…/users`, `…/guests` | CSV-експорт для адміна (бронювання з тими ж фільтрами, що й у списку; акаунти; гості без акаунта) |

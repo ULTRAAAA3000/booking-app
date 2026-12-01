@@ -61,7 +61,7 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
   const deny = await requireAdmin(env, request, mutating); if (deny) return deny;
   if (key === 'GET me') return json({ ok: true });
 
-  const isUpload = key === 'POST properties/:id/photos';
+  const isUpload = key === 'POST properties/:id/photos' || key === 'POST properties/:id/photos/thumb';
   let b: B = {};
   if (mutating && !isUpload) { const x = await readBody(request); if (!x) return fail('invalid_body'); b = x; }
   const n = Number(id);
@@ -82,7 +82,7 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
     return new Response('\uFEFF' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n'), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${name}-${kyivToday()}.csv"`, 'cache-control': 'no-store' } });
   };
   const uah = (m: number) => (m / 100).toFixed(2).replace('.', ',');
-  const photoUrl = "COALESCE(url,'/img/'||r2_key)";
+  const photoUrl = "COALESCE(url,'/img/'||r2_key)", thumbUrl = `CASE WHEN thumb_key IS NOT NULL THEN '/img/'||thumb_key ELSE ${photoUrl} END`;
   const bkSelect = `SELECT b.id,substr(upper(b.id),1,8) AS ref,b.property_id,p.title,b.user_id,COALESCE(b.guest_name,u.name) AS name,COALESCE(b.guest_email,u.email) AS email,COALESCE(b.guest_phone,u.phone) AS phone,
     b.check_in,b.check_out,b.guests,b.total_minor,b.currency,b.status,b.payment_status,b.source,b.note,b.created_at FROM bookings b JOIN properties p ON p.id=b.property_id LEFT JOIN users u ON u.id=b.user_id`;
 
@@ -204,14 +204,14 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       const { limit, offset } = page(q, 50), s = (q.get('q') ?? '').trim(), w = ['p.deleted_at IS NULL'], v: unknown[] = [];
       { const f = likeSql(['p.title', 'r.name', 'p.slug'], s); if (f) { w.push(f.sql); v.push(...f.vals); } }
       const { results } = await db.prepare(`SELECT p.id,p.slug,p.title,p.type,p.price_minor,p.max_guests,p.is_published,p.featured,p.featured_order,p.rating_avg,p.rating_count,r.name AS region,
-        (SELECT ${photoUrl} FROM property_photos WHERE property_id=p.id ORDER BY is_cover DESC,sort_order LIMIT 1) AS cover,(SELECT COUNT(*) FROM property_photos WHERE property_id=p.id) AS photos
+        (SELECT ${thumbUrl} FROM property_photos WHERE property_id=p.id ORDER BY is_cover DESC,sort_order LIMIT 1) AS cover,(SELECT COUNT(*) FROM property_photos WHERE property_id=p.id) AS photos
         FROM properties p JOIN regions r ON r.id=p.region_id WHERE ${w.join(' AND ')} ORDER BY p.id DESC LIMIT ? OFFSET ?`).bind(...v, limit, offset).all();
       return json({ properties: results });
     }
     case 'GET properties/:id': {
       const p = await db.prepare('SELECT * FROM properties WHERE id=? AND deleted_at IS NULL').bind(n).first();
       if (!p) return fail('not_found', 404);
-      return json({ property: p, photos: (await db.prepare(`SELECT id,${photoUrl} AS url,r2_key,alt,sort_order,is_cover FROM property_photos WHERE property_id=? ORDER BY is_cover DESC,sort_order,id`).bind(n).all()).results,
+      return json({ property: p, photos: (await db.prepare(`SELECT id,${photoUrl} AS url,${thumbUrl} AS thumb,r2_key,alt,sort_order,is_cover FROM property_photos WHERE property_id=? ORDER BY is_cover DESC,sort_order,id`).bind(n).all()).results,
         amenity_ids: (await db.prepare('SELECT amenity_id FROM property_amenities WHERE property_id=?').bind(n).all()).results.map((x) => (x as { amenity_id: number }).amenity_id), r2: !!env.IMAGES });
     }
     case 'POST properties': {
@@ -332,6 +332,19 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       const res = await db.prepare('INSERT INTO property_photos (property_id,r2_key,alt,sort_order,is_cover) VALUES (?,?,?,?,?)').bind(n, k, alt, st?.next ?? 1, st?.cov ? 0 : 1).run();
       await audit(env, 'photo.upload', 'property', n, { key: k }); return json({ ok: true, id: res.meta.last_row_id, url: '/img/' + k }, 201);
     }
+    case 'POST properties/:id/photos/thumb': { // мініатюра для вже завантаженого фото (x-photo = id фото); адмінка стискає й готує її в браузері
+      if (!env.IMAGES) return fail('r2_not_configured', 503);
+      const ph = await db.prepare('SELECT r2_key,thumb_key FROM property_photos WHERE id=? AND property_id=?').bind(Number(request.headers.get('x-photo')), n).first<{ r2_key: string | null; thumb_key: string | null }>();
+      if (!ph || !ph.r2_key) return fail('not_found', 404);
+      const buf = await request.arrayBuffer();
+      if (buf.byteLength > 1024 * 1024 || buf.byteLength < 100) return fail('file_too_large', 413);
+      const type = sniff(new Uint8Array(buf, 0, 16)); if (!type) return fail('unsupported_type', 415);
+      const tk = ph.r2_key.replace(/\.[a-z]+$/, '') + '-t.' + IMG[type];
+      await env.IMAGES.put(tk, buf, { httpMetadata: { contentType: type } });
+      if (ph.thumb_key && ph.thumb_key !== tk) await env.IMAGES.delete(ph.thumb_key).catch(() => undefined);
+      await db.prepare('UPDATE property_photos SET thumb_key=? WHERE id=?').bind(tk, Number(request.headers.get('x-photo'))).run();
+      return json({ ok: true, url: '/img/' + tk });
+    }
     case 'POST properties/:id/photos/reorder': {
       const ids = Array.isArray(b.ids) ? b.ids.map(Number).filter((x) => Number.isInteger(x)) : null;
       if (!ids) return fail('invalid_ids');
@@ -347,9 +360,10 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       await db.batch(st); return json({ ok: true });
     }
     case 'DELETE photos/:id': {
-      const ph = await db.prepare('SELECT property_id,r2_key,is_cover FROM property_photos WHERE id=?').bind(n).first<{ property_id: number; r2_key: string | null; is_cover: number }>();
+      const ph = await db.prepare('SELECT property_id,r2_key,thumb_key,is_cover FROM property_photos WHERE id=?').bind(n).first<{ property_id: number; r2_key: string | null; thumb_key: string | null; is_cover: number }>();
       if (!ph) return fail('not_found', 404);
       if (ph.r2_key && env.IMAGES) await env.IMAGES.delete(ph.r2_key).catch(() => undefined);
+      if (ph.thumb_key && env.IMAGES) await env.IMAGES.delete(ph.thumb_key).catch(() => undefined);
       await db.prepare('DELETE FROM property_photos WHERE id=?').bind(n).run();
       if (ph.is_cover) await db.prepare('UPDATE property_photos SET is_cover=1 WHERE id=(SELECT id FROM property_photos WHERE property_id=? ORDER BY sort_order,id LIMIT 1)').bind(ph.property_id).run();
       await audit(env, 'photo.delete', 'property', ph.property_id); return json({ ok: true });

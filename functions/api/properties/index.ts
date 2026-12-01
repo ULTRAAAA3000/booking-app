@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const total = await env.DB.prepare(`SELECT COUNT(*) AS n ${from}`).bind(...v).first<{ n: number }>();
   const { results } = await env.DB.prepare(`SELECT p.slug,p.title,p.type,p.short_desc,p.price_minor,p.currency,p.max_guests,p.bedrooms,p.beds,p.bathrooms,p.area_m2,
       p.rating_avg,p.rating_count,r.slug AS region_slug,r.name AS region,
-      COALESCE((SELECT COALESCE(url,'/img/'||r2_key) FROM property_photos WHERE property_id=p.id ORDER BY is_cover DESC,sort_order LIMIT 1),'') AS cover
+      COALESCE((SELECT CASE WHEN thumb_key IS NOT NULL THEN '/img/'||thumb_key ELSE COALESCE(url,'/img/'||r2_key) END FROM property_photos WHERE property_id=p.id ORDER BY is_cover DESC,sort_order LIMIT 1),'') AS cover
       ${from} ORDER BY ${SORT[q.get('sort') ?? ''] ?? SORT.recommended} LIMIT ? OFFSET ?`).bind(...v, limit, offset).all();
   const regions = (await env.DB.prepare('SELECT slug,name FROM regions ORDER BY sort_order,name').all()).results;
   const types = (await env.DB.prepare('SELECT DISTINCT type FROM properties WHERE is_published=1 AND deleted_at IS NULL ORDER BY type').all()).results.map((r) => (r as { type: string }).type);

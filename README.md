@@ -35,6 +35,7 @@ migrations/        схема бази D1
   0008_auth_links.sql    призначення посилань magic_links: вхід або новий пароль
   0009_booking_manage.sql  токен керування бронюванням для гостя без акаунта
   0010_review_moderation.sql  позначка pending для відгуків, що чекають схвалення
+  0011_photo_thumbs.sql  thumb_key: мініатюри фото для швидкого каталогу
 ```
 Локальний запуск: `npx wrangler pages dev public` або будь-який статичний сервер на `public/`.
 
@@ -74,7 +75,7 @@ npm run db:migrate:remote    # база на Cloudflare
 | GET | `/api/config` | публічні налаштування для браузера (ключ Turnstile) |
 | * | `/api/admin/*` | API адмінки (лише з сесією адміна), див. [`docs/admin.md`](docs/admin.md) |
 | POST | `/api/track` | події аналітики воронки (без cookie та IP) |
-| GET | `/img/properties/…` | фото осель із R2 |
+| GET | `/img/properties/…` | фото осель із R2 (основні `<uuid>.webp` і мініатюри `<uuid>-t.webp`) |
 | GET | `/api/auth/me` | поточний користувач або `null` |
 | GET | `/api/auth/google/start?next=` | початок входу через Google (перенаправлення на Google) |
 | GET | `/api/auth/google/callback` | повернення з Google: перевірка state і токена, сесія, перенаправлення на `next` |

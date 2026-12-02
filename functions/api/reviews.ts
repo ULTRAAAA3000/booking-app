@@ -2,17 +2,34 @@ import { Env, json, fail, ready, sameOrigin, body, str, needUser, currentUser, k
 import { protect, rateLimit } from '../_lib/guard';
 import { notifyOwner, ownerReviewMail } from '../_lib/mail';
 
-// GET ?slug=...&limit&offset -> публічні відгуки оселі. Без slug -> мої відгуки (потрібен вхід).
-export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
+// «Відбиток» опублікованих відгуків оселі: змінюється, коли відгук додано, схвалено, прихована, видалено чи відредаговано. За ним сторінка розуміє, що список треба оновити.
+async function revOf(env: Env, id: number) {
+  const x = await env.DB.prepare("SELECT COUNT(*) AS n,COALESCE(MAX(id),0) AS m,COALESCE(SUM(rating),0) AS s,COALESCE(SUM(length(COALESCE(body,''))),0) AS l,COALESCE(SUM(verified),0) AS v FROM reviews WHERE property_id=? AND is_published=1")
+    .bind(id).first<{ n: number; m: number; s: number; l: number; v: number }>();
+  return x ? `${x.n}.${x.m}.${x.s}.${x.l}.${x.v}` : '0';
+}
+
+// GET ?slug=...&limit&offset -> публічні відгуки оселі (+ rev). GET ?slug=...&poll=1 -> лише rev для живого оновлення (кеш на краю 4 с, щоб опитування не навантажувало базу).
+// Без slug -> мої відгуки (потрібен вхід).
+export const onRequestGet: PagesFunction<Env> = async ({ env, request, waitUntil }) => {
   const bad = ready(env); if (bad) return bad;
   const q = new URL(request.url).searchParams, slug = q.get('slug');
+  if (slug && q.get('poll')) {
+    const key = new Request(`${new URL(request.url).origin}/_edge/reviews-rev/${encodeURIComponent(slug)}`), hit = await caches.default.match(key);
+    if (hit) return hit;
+    const p = await env.DB.prepare('SELECT id FROM properties WHERE slug=? AND is_published=1 AND deleted_at IS NULL').bind(slug).first<{ id: number }>();
+    if (!p) return fail('not_found', 404);
+    const res = json({ rev: await revOf(env, p.id) }, 200, { 'cache-control': 'public, max-age=4' });
+    waitUntil(caches.default.put(key, res.clone()));
+    return res;
+  }
   if (slug) {
     const p = await env.DB.prepare('SELECT id,rating_avg,rating_count FROM properties WHERE slug=? AND is_published=1 AND deleted_at IS NULL').bind(slug).first<{ id: number; rating_avg: number; rating_count: number }>();
     if (!p) return fail('not_found', 404);
     const limit = Math.min(Math.max(Number(q.get('limit')) || 5, 1), 20), offset = Math.max(Number(q.get('offset')) || 0, 0);
     const { results } = await env.DB.prepare(`SELECT COALESCE(r.author_name,u.name,'Гість') AS author,r.rating,r.body,r.verified,r.created_at
       FROM reviews r LEFT JOIN users u ON u.id=r.user_id WHERE r.property_id=? AND r.is_published=1 ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?`).bind(p.id, limit, offset).all();
-    return json({ reviews: results, total: p.rating_count, avg: p.rating_avg });
+    return json({ reviews: results, total: p.rating_count, avg: p.rating_avg, rev: await revOf(env, p.id) });
   }
   const a = await needUser(env, request); if (a.res) return a.res;
   const { results } = await env.DB.prepare(`SELECT p.title,p.slug,r.rating,r.body,r.created_at FROM reviews r JOIN properties p ON p.id=r.property_id

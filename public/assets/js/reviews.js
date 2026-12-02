@@ -15,8 +15,22 @@ ${Guard.hp()}<div class="cft" id="rvc"></div><div class="aer" id="rve2"></div><b
 const $=s=>box.querySelector(s),g=Guard.mount($("#rvc"));
 function head(avg,n){$("#rvh").innerHTML=n?`<b>${String(avg).replace(".",",")}</b><span class="stars">${"★".repeat(Math.round(avg))}${"☆".repeat(5-Math.round(avg))}</span><span>${n} ${word(n)}</span>`:'<span>Ще немає відгуків. Станьте першим.</span>';if(window.showRating)showRating(avg,n)}
 const item=r=>`<div class="rvi"><div class="top"><div class="av3">${esc((r.author||"Г")[0].toUpperCase())}</div><div><b>${esc(r.author)}</b><small>${fd(r.created_at)}</small></div><span class="stars">${stars(r.rating)}</span></div>${r.body?`<p>${esc(r.body)}</p>`:""}${r.verified?'<span class="vf">Підтверджене бронювання</span>':""}</div>`;
-async function load(reset){if(reset)offset=0;let j;try{const r=await fetch(`/api/reviews?slug=${encodeURIComponent(slug)}&limit=5&offset=${offset}`,{credentials:"same-origin"});if(!r.ok)throw 0;j=await r.json()}catch(e){if(reset)$("#rvl").innerHTML='<div class="rve">Не вдалося завантажити відгуки.</div>';return}
-total=j.total;head(j.avg,j.total);const l=$("#rvl");if(reset)l.innerHTML="";if(reset&&!j.reviews.length)l.innerHTML='<div class="rve">Відгуків про цю оселю ще немає.</div>';l.insertAdjacentHTML("beforeend",j.reviews.map(item).join(""));offset+=j.reviews.length;$("#rvm").hidden=offset>=total}
+let rev="",seen=new Set(),first=true;
+const key=r=>r.created_at+"|"+r.author+"|"+(r.body||"");
+const itemN=(r,nw)=>item(r).replace('class="rvi"','class="rvi'+(nw?" nw":"")+'"');
+const get=async(limit,off)=>{const r=await fetch(`/api/reviews?slug=${encodeURIComponent(slug)}&limit=${limit}&offset=${off}`,{credentials:"same-origin"});if(!r.ok)throw 0;return r.json()};
+/* малює відповідь: reset замінює список (нові відгуки підсвічуються), інакше дописує ще не показані */
+function paint(j,reset){total=j.total;rev=j.rev||rev;head(j.avg,j.total);const l=$("#rvl"),was=seen;l.classList.toggle("nr",!first);
+if(reset){seen=new Set();l.innerHTML="";if(!j.reviews.length)l.innerHTML='<div class="rve">Відгуків про цю оселю ще немає.</div>'}
+l.insertAdjacentHTML("beforeend",j.reviews.filter(r=>!seen.has(key(r))).map(r=>itemN(r,!first&&reset&&!was.has(key(r)))).join(""));j.reviews.forEach(r=>seen.add(key(r)));
+offset=reset?j.reviews.length:offset+j.reviews.length;$("#rvm").hidden=offset>=total;first=false}
+async function load(reset){if(reset)offset=0;let j;try{j=await get(5,reset?0:offset)}catch(e){if(reset)$("#rvl").innerHTML='<div class="rve">Не вдалося завантажити відгуки.</div>';return}paint(j,reset)}
+/* живе оновлення: раз на 6 с питаємо легкий «відбиток» відгуків; змінився (новий, схвалений, прихований, видалений) - перемальовуємо список без перезавантаження сторінки */
+async function refresh(){try{paint(await get(Math.min(Math.max(offset,5),20),0),true)}catch(e){}}
+async function poll(){if(!box.isConnected||document.hidden||box.offsetParent===null)return;try{const r=await fetch(`/api/reviews?slug=${encodeURIComponent(slug)}&poll=1`,{credentials:"same-origin"});if(!r.ok)return;const j=await r.json();if(j.rev&&j.rev!==rev)refresh()}catch(e){}}
+clearInterval(box._rvt);box._rvt=setInterval(()=>{if(!box.isConnected){clearInterval(box._rvt);return}poll()},6000);
+if(box._rvv)document.removeEventListener("visibilitychange",box._rvv);box._rvv=()=>{if(!document.hidden)poll()};document.addEventListener("visibilitychange",box._rvv);
+if(window.BroadcastChannel){if(box._rvb)box._rvb.close();box._rvb=new BroadcastChannel("reviews");box._rvb.onmessage=e=>{if(e.data&&e.data.slug===slug)refresh()}} /* інші вкладки цього браузера оновлюються одразу */
 $("#rvm").onclick=()=>load(false);
 $("#rvz").onclick=e=>{const b=e.target.closest("button");if(!b)return;rating=+b.dataset.v;$("#rvz").querySelectorAll("button").forEach(x=>x.classList.toggle("on",+x.dataset.v<=rating))};
 function who(u){$("#rvn").hidden=!!u;$("#rvw").innerHTML=u?`Ви залишаєте відгук як <b>${esc(u.name)}</b>.`:"Можна без акаунта: просто вкажіть ім'я. Із акаунтом ім'я підставиться само.";}
@@ -25,7 +39,7 @@ $("#rvf").addEventListener("submit",async e=>{e.preventDefault();const f=e.targe
 if(!rating){er.textContent=EM.invalid_rating;return}
 btn.disabled=true;const x=await g.fields(f);let r,d={};try{const resp=await fetch("/api/reviews",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({slug,rating,body:f.elements.body.value,name:f.elements.name.value,...x})});d=await resp.json().catch(()=>({}));r=resp}catch(err){r={ok:false};d={error:"network"}}
 g.reset();btn.disabled=false;if(!r.ok){er.textContent=EM[d.error]||"Щось пішло не так. Спробуйте ще раз.";return}
-f.elements.body.value="";rating=0;$("#rvz").querySelectorAll("button").forEach(z=>z.classList.remove("on"));$("#rvk").textContent=d.pending?"Дякуємо! Відгук з'явиться на сторінці після перевірки.":d.verified?"Дякуємо! Відгук опубліковано з позначкою підтвердженого бронювання.":"Дякуємо! Ваш відгук опубліковано.";await load(true)});
+f.elements.body.value="";rating=0;$("#rvz").querySelectorAll("button").forEach(z=>z.classList.remove("on"));$("#rvk").textContent=d.pending?"Дякуємо! Відгук з'явиться на сторінці після перевірки.":d.verified?"Дякуємо! Відгук опубліковано з позначкою підтвердженого бронювання.":"Дякуємо! Ваш відгук опубліковано.";await load(true);if(window.BroadcastChannel){const b=new BroadcastChannel("reviews");b.postMessage({slug});b.close()}});
 load(true);
 };
 })();

@@ -20,3 +20,5 @@
 .rvok{color:#1f7a4d;font-size:14px;line-height:1.5;margin-top:10px}
 @media(max-width:900px){.rvg{grid-template-columns:1fr}.rvf{position:static}}
 .rvf [hidden]{display:none!important}
+@keyframes rvn{0%{background:#fff1e4;box-shadow:0 0 0 2px #e8a47c,0 10px 30px rgba(110,60,50,.12)}100%{background:#fff;box-shadow:0 10px 30px rgba(110,60,50,.08)}}
+#rvl.nr .rvi{animation:none}#rvl.nr .rvi.nw{animation:avi .5s var(--out),rvn 2.8s ease-out}

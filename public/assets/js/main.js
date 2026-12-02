@@ -76,9 +76,20 @@ function bindCards(root){root.querySelectorAll(".cd").forEach(c=>{c.onclick=e=>{
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("v");io.unobserve(e.target)}}),{threshold:.15});root.querySelectorAll(".cd").forEach(c=>io.observe(c))}
 const D=[];const rt=i=>D[i]&&D[i].rating_count?'<span class="stars">★★★★★</span>'+String(D[i].rating_avg).replace(".",","):(D[i]?"Ще без відгуків":"");
 $("#gd").innerHTML=H.map((_,i)=>card(i,i%4)).join("");bindCards($("#gd"));
-(async()=>{try{const r=await fetch("/api/properties?featured=1&sort=featured&limit=24");if(!r.ok)throw 0;const j=await r.json();if(j.items&&!j.items.length){$("#gd").innerHTML="";$("#stays").style.display="none";D.length=0;openHash();return}if(!j.items)throw 0;
-const same=j.items.length==SLUGS.length&&j.items.every((it,k)=>it.slug==SLUGS[k]&&it.cover==PHOTOS.cards[k]);D.length=0;j.items.forEach(it=>D.push(it));
-if(!same){H.length=0;SLUGS.length=0;PHOTOS.cards=[];j.items.forEach(it=>{H.push([it.title,it.region,Math.round(it.price_minor/100).toLocaleString("uk-UA")]);SLUGS.push(it.slug);PHOTOS.cards.push(it.cover)});$("#gd").innerHTML=H.slice(0,8).map((_,k)=>card(k,k%4)).join("");bindCards($("#gd"));markFavs()}else{document.querySelectorAll("#gd .cd").forEach(c=>{const x=c.querySelector(".ci > div:last-child");if(x)x.innerHTML=rt(+c.dataset.i)})}}catch(e){}openHash()})();
+let featSig="",pendFeat=false;
+/* список «Оселі» на головній: на старті й на живі зміни каталогу (нові оселі, ціни, фото, рейтинг); поки відкрита картка оселі, оновлення відкладається до її закриття, щоб не зсунути індекси */
+async function loadFeatured(first){try{const r=await fetch("/api/properties?featured=1&sort=featured&limit=24");if(!r.ok)throw 0;const j=await r.json();if(!j.items)throw 0;
+const sig=JSON.stringify(j.items);if(!first&&sig===featSig)return;featSig=sig;
+if(!j.items.length){$("#gd").innerHTML="";$("#stays").style.display="none";D.length=0;if(first)openHash();return}
+$("#stays").style.display="";
+const same=first&&j.items.length==SLUGS.length&&j.items.every((it,k)=>it.slug==SLUGS[k]&&it.cover==PHOTOS.cards[k]),prev=new Set(SLUGS);D.length=0;j.items.forEach(it=>D.push(it));
+if(!same){H.length=0;SLUGS.length=0;PHOTOS.cards=[];j.items.forEach(it=>{H.push([it.title,it.region,Math.round(it.price_minor/100).toLocaleString("uk-UA")]);SLUGS.push(it.slug);PHOTOS.cards.push(it.cover)});$("#gd").innerHTML=H.slice(0,8).map((_,k)=>card(k,k%4)).join("");bindCards($("#gd"));markFavs();
+if(!first)document.querySelectorAll("#gd .cd").forEach(c=>{c.classList.add("v");if(!prev.has(SLUGS[+c.dataset.i]))c.classList.add("nw")})}
+else{document.querySelectorAll("#gd .cd").forEach(c=>{const x=c.querySelector(".ci > div:last-child");if(x)x.innerHTML=rt(+c.dataset.i)})}}catch(e){}if(first)openHash()}
+loadFeatured(true);
+window.Live&&Live.on(ch=>{const d=$("#det"),open=d.classList.contains("o");
+if(open&&window.detLive){if(ch.catalog)detLive.detail();if(ch.avail)detLive.busy()}
+if(ch.catalog){if(open)pendFeat=true;else loadFeatured(false)}});
 /* detail */
 const ics={"Wi-Fi":'<path d="M3 9a14 14 0 0 1 18 0M6 12.5a9 9 0 0 1 12 0M9 16a4 4 0 0 1 6 0"/><circle cx="12" cy="19" r=".8"/>',"Міні-бар":'<path d="M8 3h8l-1 7a3 3 0 0 1-6 0zM12 13v8M8 21h8"/>',"Власна купіль":'<path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 12V6a2 2 0 0 1 4 0"/>',"Суперхост":'<path d="m12 3 2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.4l6-.9z"/>',"Кінозал":'<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m10 9 5 3-5 3z"/>',"Сервіс у номер":'<path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 8V6"/>'};
 function openD(i,from){const h=H[i],d=$("#det"),w=$("#dw"),r=from&&!d.classList.contains("o")?from.querySelector(".im").getBoundingClientRect():null,pc=(k)=>`${bg(img('cards',i,i*7+5,i))}`;
@@ -110,16 +121,23 @@ d.onclick=ev=>{if(!ev.target.closest("#dcal,#dgi,#dgo"))dcal.classList.remove("o
 $("#bn").onclick=()=>{if(!dci||!dco){dstep=dci?1:0;dcal.classList.add("o");dcR();return}location.href=bookUrl(i,dci,dco,gs)};
 window.bg2=v=>{gs=Math.max(1,Math.min(maxg,gs+v));$("#bgn").textContent=gs};dsum();
 window.mountReviews&&mountReviews($("#drv"),SLUGS[i]);$("#drgo").onclick=()=>$("#drv").scrollIntoView({behavior:"smooth",block:"start"});
-fetch("/api/availability?busy=1&slug="+SLUGS[i],{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.busy)return;busy=j.busy.map(x=>[x.from,x.to]);if(dci&&dco&&hit(dci,dco)){dci=dco=null;dsum();$("#dsm").innerHTML='<div class="r" style="color:#d23b4d">Обрані дати вже зайняті, оберіть інші</div>'}if(dcal.classList.contains("o"))dcR()}).catch(()=>{});
-fetch("/api/properties/"+SLUGS[i]).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const p=j.property;if(p.description)$("#dab").textContent=p.description;showRating(p.rating_avg,p.rating_count);maxg=p.max_guests;if(gs>maxg){gs=maxg;$("#bgn").textContent=gs}
-(j.photos||[]).slice(1,4).forEach((ph,k)=>{if(ph.url)G[k+1]=ph.url});tms();if(j.amenities&&j.amenities.length)$("#dam").innerHTML=j.amenities.map(n=>`<div><svg class="ic" viewBox="0 0 24 24">${ics[n]||""}</svg>${n}</div>`).join("")}).catch(()=>{});
+const slug0=SLUGS[i],GF=[...G];
+const loadBusy=()=>fetch("/api/availability?busy=1&slug="+slug0,{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.busy)return;busy=j.busy.map(x=>[x.from,x.to]);if(dci&&dco&&hit(dci,dco)){dci=dco=null;dsum();$("#dsm").innerHTML='<div class="r" style="color:#d23b4d">Обрані дати вже зайняті, оберіть інші</div>'}if(dcal.classList.contains("o"))dcR()}).catch(()=>{});
+/* дані оселі: опис, рейтинг, місткість, ціна, назва, фото (повнорозмірні замість мініатюри з каталогу), зручності; викликається при відкритті й на живі зміни */
+const loadDetail=()=>fetch("/api/properties/"+slug0).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const p=j.property;if(p.description)$("#dab").textContent=p.description;showRating(p.rating_avg,p.rating_count);maxg=p.max_guests;if(gs>maxg){gs=maxg;$("#bgn").textContent=gs}
+if(D[i]&&D[i].slug==slug0){D[i].price_minor=p.price_minor;D[i].max_guests=p.max_guests;D[i].rating_avg=p.rating_avg;D[i].rating_count=p.rating_count}
+const np=Math.round(p.price_minor/100).toLocaleString("uk-UA"),pe=document.querySelector("#det .bk .p");if(h[2]!==np){h[2]=np;if(pe)pe.innerHTML=np+" ₴<small>/ніч</small>";dsum()}
+if(p.title&&p.title!==h[0]){h[0]=p.title;const t=document.querySelector("#det h1");if(t)t.textContent=p.title}
+const cur=G[gi];for(let k=0;k<4;k++)G[k]=(j.photos&&j.photos[k]&&j.photos[k].url)||GF[k];if(G[gi]!==cur)mm.style.backgroundImage=`url(${G[gi]})`;tms();
+if(j.amenities&&j.amenities.length)$("#dam").innerHTML=j.amenities.map(n=>`<div><svg class="ic" viewBox="0 0 24 24">${ics[n]||""}</svg>${n}</div>`).join("")}).catch(()=>{});
+loadBusy();loadDetail();window.detLive={slug:slug0,busy:loadBusy,detail:loadDetail};
 history.replaceState(null,"","#stay="+SLUGS[i]);window.Track&&Track("view_property",{slug:SLUGS[i]});
 d.scrollTop=0;requestAnimationFrame(()=>{d.classList.add("o");$("#nav").classList.add("s");if(!r)return;
 const mi=$("#mi").getBoundingClientRect(),f=$("#fl");f.style.cssText=`display:block;${pc()};left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:12px`;
 const t0=performance.now();(function s(n){let t=Math.min(1,(n-t0)/900),e=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,L=x=>r[x]+(mi[x]-r[x])*e;
 f.style.left=L("left")+"px";f.style.top=L("top")+"px";f.style.width=L("width")+"px";f.style.height=L("height")+"px";f.style.borderRadius=(12-2*e)+"px";
 if(t<1)requestAnimationFrame(s);else{$("#mi").style.visibility="visible";f.style.display="none"}})(t0)})}
-function home(){$("#det").classList.remove("o");sc();scrollTo({top:0});history.replaceState(null,"",location.pathname+location.search)}
+function home(){$("#det").classList.remove("o");sc();scrollTo({top:0});history.replaceState(null,"",location.pathname+location.search);if(pendFeat){pendFeat=false;loadFeatured(false)}}
 function showRating(avg,n){const t=document.querySelector("#drt"),c=document.querySelector("#drc"),z=document.querySelector("#drs");if(!t)return;t.textContent=n?String(avg).replace(".",","):"—";c.textContent=n?"("+n+" "+(n==1?"відгук":n<5?"відгуки":"відгуків")+")":"Ще немає відгуків";if(z)z.hidden=!n}
 async function openHash(){const m=location.hash.match(/^#stay=([\w-]+)/);if(!m)return;let i=SLUGS.indexOf(m[1]);if(i<0){try{const r=await fetch("/api/properties/"+m[1]);if(!r.ok)return;const j=await r.json(),p=j.property;i=H.length;H[i]=[p.title,p.region,Math.round(p.price_minor/100).toLocaleString("uk-UA")];SLUGS[i]=p.slug;D[i]={slug:p.slug,title:p.title,region:p.region,price_minor:p.price_minor,max_guests:p.max_guests,rating_avg:p.rating_avg,rating_count:p.rating_count};PHOTOS.cards[i]=(j.photos&&j.photos[0]&&j.photos[0].url)||""}catch(e){return}}openD(i)}
 addEventListener("hashchange",()=>{if(/^#stay=/.test(location.hash))openHash();else if($("#det").classList.contains("o"))home()});

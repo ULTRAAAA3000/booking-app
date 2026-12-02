@@ -156,3 +156,5 @@ nav{padding:0 16px;height:64px}.logo{font-size:22px}nav>div:last-child>svg{displ
 .cd .pr{top:8px;left:8px;font-size:10.5px;padding:4px 7px}.cd .hb{top:6px;right:6px;width:28px;height:28px}
 .bw{padding:84px 16px 60px}.aw{padding:84px 16px 60px}
 }
+@keyframes cdn{0%{box-shadow:0 0 0 4px rgba(232,164,124,.95)}100%{box-shadow:0 0 0 0 rgba(232,164,124,0)}}
+.cd.nw{animation:cdn 2.8s ease-out}

@@ -7,8 +7,9 @@ const pool=[["hero",0],["thumbs",2],["hero",2],["thumbs",1],["thumbs",0],["hero"
 $$("#hrg .hrc").forEach((c,i)=>{c.querySelector(".im").style.backgroundImage="url("+pool[i%pool.length]+")"});
 $("#hcim").style.backgroundImage="url("+pool[1]+")";
 // скільки осель у кожному напрямку: з каталогу
-fetch("/api/properties?limit=48").then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const n={};j.items.forEach(it=>n[it.region_slug]=(n[it.region_slug]||0)+1);
+const loadCounts=()=>fetch("/api/properties?limit=48").then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const n={};j.items.forEach(it=>n[it.region_slug]=(n[it.region_slug]||0)+1);
 $$("#hrg .hrc").forEach(c=>{const k=new URL(c.href,location.href).searchParams.get("region"),m=n[k]||0,e=c.querySelector("em");e.textContent=m?m+(m==1?" оселя":m<5?" оселі":" осель"):"Скоро"})}).catch(()=>{$$("#hrg .hrc em").forEach(e=>e.remove())});
+loadCounts();window.Live&&Live.on(ch=>{if(ch.catalog)loadCounts()});
 // сезони: ручне перемикання
 const sp=[4,1,3,0].map(i=>pool[i]);$$("#hsp div").forEach((d,i)=>d.style.backgroundImage="url("+sp[i]+")");
 $$("#hst button").forEach((b,n)=>b.onclick=()=>{const box=$("#hsb");$$("#hst button").forEach((x,i)=>x.classList.toggle("a",i==n));$$("#hsp div").forEach((x,i)=>x.classList.toggle("a",i==n));

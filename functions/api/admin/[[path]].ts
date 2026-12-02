@@ -373,6 +373,14 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ env, request, para
       await db.batch([db.prepare('UPDATE admins SET password_hash=? WHERE id=?').bind(await hashPassword(next), who.id), db.prepare('DELETE FROM admin_sessions WHERE admin_id=? AND token_hash<>?').bind(who.id, me)]);
       await audit(env, 'staff.password', 'admin', who.id); return json({ ok: true });
     }
+    case 'GET live': { // «відбитки» списків для живого оновлення адмінки (нові бронювання, відгуки, зміни від інших адмінів)
+      const [bk, rv] = await db.batch([
+        db.prepare("SELECT COUNT(*) AS n,COALESCE(MAX(updated_at),'') AS u FROM bookings"),
+        db.prepare("SELECT COUNT(*) AS n,COALESCE(MAX(id),0) AS m,COALESCE(SUM(is_published),0) AS p,COALESCE(SUM(pending),0) AS q,COALESCE(SUM(rating),0) AS r,COALESCE(SUM(length(COALESCE(body,''))),0) AS l FROM reviews"),
+      ]);
+      const v = (r: D1Result<unknown>) => Object.values((r.results[0] ?? {}) as Record<string, unknown>).join('.');
+      return json({ ok: true, bookings: v(bk), reviews: v(rv) });
+    }
     case 'PUT featured': { // рекомендації на головній: порядок = порядок у масиві
       const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number).filter((x) => Number.isInteger(x) && x > 0))].slice(0, 48) : null;
       if (!ids) return fail('invalid_ids');

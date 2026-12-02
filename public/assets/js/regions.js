@@ -23,5 +23,6 @@ $("#rcn").textContent="Показано "+list.length+" з "+R.length;
 $("#rgr").innerHTML=list.map(card).join("")}
 $("#rch").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;f=b.dataset.f;history.replaceState(null,"",location.pathname+(f?"#"+f:""));paint()});
 paint();
-fetch("/api/properties?limit=48").then(r=>r.ok?r.json():null).then(j=>{if(!j)return;data={};j.items.forEach(it=>{const d=data[it.region_slug]||(data[it.region_slug]={c:0,min:Infinity,cover:""});d.c++;d.min=Math.min(d.min,it.price_minor);if(!d.cover&&it.cover)d.cover=it.cover});paint()}).catch(()=>{});
+const load=()=>fetch("/api/properties?limit=48").then(r=>r.ok?r.json():null).then(j=>{if(!j)return;data={};j.items.forEach(it=>{const d=data[it.region_slug]||(data[it.region_slug]={c:0,min:Infinity,cover:""});d.c++;d.min=Math.min(d.min,it.price_minor);if(!d.cover&&it.cover)d.cover=it.cover});paint()}).catch(()=>{});
+load();window.Live&&Live.on(ch=>{if(ch.catalog)load()}); /* кількість осель, ціна «від» і фото оновлюються самі */
 })();

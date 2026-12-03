@@ -1,7 +1,7 @@
 /* Посилання з листа: вхід без пароля або новий пароль. Саме посилання лише відкриває цю сторінку, а дію виконує кнопка (POST), тому поштові сканери не можуть його спалити. */
 (()=>{
 const $=s=>document.querySelector(s),box=$("#lk"),t=new URLSearchParams(location.search).get("t")||"";
-const EM={link_invalid:"Посилання недійсне або застаріло",invalid_password:"Пароль має містити від 8 символів",too_many_requests:"Забагато спроб. Зачекайте кілька хвилин",server_misconfigured:"Сервер ще не налаштований (база або SESSION_SECRET)",server_error:"Помилка на сервері. Спробуйте пізніше",forbidden:"Запит заборонено. Оновіть сторінку й спробуйте ще раз",network:"Сервер недоступний. Спробуйте пізніше"};
+const EM={link_invalid:"Посилання недійсне або застаріло",invalid_password:"Пароль має містити від 8 символів",too_many_requests:"Забагато спроб. Зачекайте кілька хвилин",server_misconfigured:"Сервіс тимчасово недоступний. Спробуйте пізніше.",server_error:"Помилка на сервері. Спробуйте пізніше",forbidden:"Запит заборонено. Оновіть сторінку й спробуйте ще раз",network:"Сервер недоступний. Спробуйте пізніше"};
 const api=async(body)=>{try{const r=await fetch("/api/auth/link/use"+(body?"":"?t="+encodeURIComponent(t)),{method:body?"POST":"GET",credentials:"same-origin",headers:{"content-type":"application/json"},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));return{ok:r.ok,status:r.status,...d}}catch(e){return{ok:false,error:"network"}}};
 const card=h=>{box.innerHTML='<div class="bcard">'+h+"</div>"};
 const bad=()=>{card('<h1>Посилання недійсне</h1><p>Воно діє обмежений час і спрацьовує лише один раз. Запросіть нове: на пошту прийде свіже посилання.</p><button class="apb" id="lkn" type="button">Запросити нове</button>');

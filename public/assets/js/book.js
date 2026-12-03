@@ -30,7 +30,7 @@ root.innerHTML=`<div class="bgr"><form class="bcard" id="bf" novalidate><div id=
 ${inp("email","email","E-mail",'autocomplete="email" maxlength="254"')}
 <label class="afi"><small>Побажання (необов'язково)</small><textarea name="note" maxlength="500"></textarea></label>
 ${Guard.hp()}<div class="cft" id="bcf"></div><div class="aer" id="ber"></div><button class="apb" id="bsub">Підтвердити бронювання</button>
-<p class="bnt">Оплата поки не потрібна: оплату підключимо наступним етапом. Після бронювання ви побачите номер замовлення. Підтверджуючи, ви погоджуєтесь з <a href=\"terms.html\" class=\"alk\" style=\"margin:0\">умовами бронювання</a> і <a href=\"privacy.html\" class=\"alk\" style=\"margin:0\">політикою конфіденційності</a>.<span id=\"bml\"></span></p></form>
+<p class="bnt">Підтверджуючи бронювання, ви погоджуєтесь з <a href=\"terms.html\" class=\"alk\" style=\"margin:0\">умовами бронювання</a> і <a href=\"privacy.html\" class=\"alk\" style=\"margin:0\">політикою конфіденційності</a>.<span id=\"bml\"></span></p></form>
 <aside class="bsum"><div class="bimg" style="${p.cover?`background-image:url(${esc(p.cover)})`:""}"></div><div class="bin"><h3>${esc(p.title)}</h3><div class="rg2">${esc(p.region)}, Карпати</div><div id="bsm"></div><div class="bst" id="bst"></div></div></aside></div>`;
 const f=$("#bf");gd=Guard.mount($("#bcf"));f.addEventListener("input",e=>{if(e.target.name=="in"&&e.target.value){f.elements.out.min=nextDay(e.target.value);if(f.elements.out.value&&f.elements.out.value<=e.target.value)f.elements.out.value=""}if(["in","out"].includes(e.target.name))later();$("#ber").textContent=""});
 f.elements.guests.addEventListener("change",later);
@@ -44,7 +44,7 @@ if(!r.ok){er.textContent=ER[r.error]||"Щось пішло не так. Спро
 done(r.booking,r.mail?d.email:"")}
 function done(b,mail){window.Track&&Track("book_ok",{slug:b.slug});root.innerHTML=`<div class="bok"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="38"/><path d="M26 43l11 11 21-23"/></svg><h2>Ваше замовлення прийнято</h2><p>Номер бронювання: <b>${esc(b.ref)}</b>. Збережіть його.${mail?` Підтвердження надіслано на <b>${esc(mail)}</b>.`:""}</p>
 <div class="bx"><div class="brw"><span>Оселя</span>${esc(b.title)}</div><div class="brw"><span>Заїзд</span>${fd(b.check_in)}</div><div class="brw"><span>Виїзд</span>${fd(b.check_out)}</div><div class="brw"><span>Ночей / гостей</span>${b.nights} / ${b.guests}</div><div class="brw t"><span>Разом</span>${fmt(b.total_minor)}</div></div>
-<p style="font-size:13px;margin-bottom:22px">${b.account?"Бронювання збережено у вашому акаунті.":"Ви бронювали без акаунта: керувати бронюванням можна за кнопкою нижче"+(mail?" і за посиланням у листі":"")+". Збережіть номер бронювання."} Оплата — наступним етапом.</p>
+<p style="font-size:13px;margin-bottom:22px">${b.account?"Бронювання збережено у вашому акаунті.":"Ви бронювали без акаунта: керувати бронюванням можна за кнопкою нижче"+(mail?" і за посиланням у листі":"")+". Збережіть номер бронювання."}</p>
 <div class="acts"><a href="index.html" class="pr2">На головну</a>${b.account?'<button id="bmy">Мої бронювання</button>':b.manage?'<a href="'+esc(b.manage)+'">Керувати бронюванням</a>':""}</div></div>`;
 scrollTo({top:0,behavior:"smooth"});const m=$("#bmy");if(m)m.onclick=()=>Auth.drawer()}
 Auth.on(u=>{user=u;banner()});

@@ -1,7 +1,7 @@
 /* Секції головної сторінки. Префікс h* — щоб не перетинатися з іншими стилями. */
 .hm{position:relative;z-index:8;padding:120px clamp(20px,9.5vw,170px) 0;scroll-margin-top:84px}
 .hm .ey{font-size:12.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--lm);margin-bottom:14px;font-weight:600}
-.hm h2{font:400 clamp(30px,3.6vw,52px)/1.1 'Playfair Display',serif;max-width:780px}
+.hm h2{font:400 clamp(30px,3.6vw,52px)/1.1 var(--f-head);max-width:780px}
 .hm .ld{font-size:clamp(15px,1.15vw,17px);line-height:1.7;color:var(--mu);max-width:640px;margin-top:16px}
 .hrv{opacity:0;transform:translateY(40px);transition:opacity .9s var(--out),transform .9s var(--out);transition-delay:calc(var(--d,0)*90ms)}.hrv.v{opacity:1;transform:none}
 .hbtn{display:inline-flex;align-items:center;height:52px;padding:0 32px;margin-top:28px;border-radius:26px;background:#000;color:#fff;font-weight:600;font-size:15px;transition:transform .3s var(--out),box-shadow .3s}.hbtn:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(0,0,0,.25)}
@@ -18,13 +18,13 @@
 .hrc .im{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform 1.2s var(--out)}.hrc:hover .im{transform:scale(1.06)}
 .hrc:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(30,15,25,0) 28%,rgba(30,15,25,.88))}
 .hrc .tx{position:absolute;z-index:2;left:20px;right:20px;bottom:20px}
-.hrc b{display:block;font:400 25px 'Playfair Display',serif;margin-bottom:6px}.hrc p{font-size:13px;line-height:1.55;opacity:.93}
+.hrc b{display:block;font:400 25px var(--f-head);margin-bottom:6px}.hrc p{font-size:13px;line-height:1.55;opacity:.93}
 .hrc em{position:absolute;z-index:2;top:16px;left:16px;font-style:normal;font-size:12px;font-weight:600;background:rgba(255,255,255,.88);color:var(--ink);padding:5px 11px;border-radius:12px}
 /* як це працює */
 .hhw{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,56px);margin-top:50px;position:relative}
 .hhw:before{content:"";position:absolute;top:33px;left:16%;right:16%;height:2px;background:linear-gradient(90deg,#f39419,#c07a9a);transform:scaleX(0);transform-origin:left;transition:transform 1.8s var(--ease) .3s}.hhw.v:before{transform:scaleX(1)}
 .hhw>div{text-align:center;position:relative}
-.hhw i{width:66px;height:66px;border-radius:50%;background:#fff;box-shadow:0 10px 30px rgba(120,70,60,.18);display:grid;place-items:center;margin:0 auto 20px;font:400 26px 'Playfair Display',serif;font-style:normal}
+.hhw i{width:66px;height:66px;border-radius:50%;background:#fff;box-shadow:0 10px 30px rgba(120,70,60,.18);display:grid;place-items:center;margin:0 auto 20px;font:400 26px var(--f-head);font-style:normal}
 .hhw b{display:block;font-size:19px;margin-bottom:8px}.hhw p{font-size:14.5px;line-height:1.65;color:var(--mu);max-width:320px;margin:0 auto}
 /* сезони */
 .hse{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(24px,4vw,64px);margin-top:40px;align-items:center}
@@ -33,7 +33,7 @@
 .hst{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
 .hst button{padding:9px 22px;border-radius:20px;border:1.4px solid #d9c6bb;font-size:14px;font-weight:600;transition:background .3s,color .3s,border-color .3s}.hst button.a,.hst button:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
 .hsb{transition:opacity .3s,transform .4s var(--out)}.hsb.o{opacity:0;transform:translateY(10px)}
-.hsb h3{font:400 clamp(24px,2.4vw,34px)/1.15 'Playfair Display',serif;margin-bottom:12px}.hsb p{color:var(--mu);line-height:1.7;font-size:15px}
+.hsb h3{font:400 clamp(24px,2.4vw,34px)/1.15 var(--f-head);margin-bottom:12px}.hsb p{color:var(--mu);line-height:1.7;font-size:15px}
 .hsl{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:22px}
 .hsl h4{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--lm);margin-bottom:8px}
 .hsl ul{padding:0;margin:0}.hsl li{list-style:none;font-size:14px;line-height:1.55;padding:6px 0 6px 20px;position:relative}.hsl li:before{content:"";position:absolute;left:0;top:13px;width:8px;height:8px;border-radius:50%;background:#f39419}

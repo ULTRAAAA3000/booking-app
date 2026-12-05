@@ -1,9 +1,9 @@
 :root{--ease:cubic-bezier(.65,0,.35,1);--out:cubic-bezier(.16,1,.3,1);--ink:#1d1a1c;--mu:#5c5156;--lm:#8a7f83;--pk:#f7d9c6}
 *{box-sizing:border-box;margin:0}button,.cd,.th,.f,.dy,.sa,.tm div,.pill,.ct,.dt{cursor:pointer}
 html{background:#f7d9c6;scroll-behavior:smooth}
-body{font-family:Manrope,sans-serif;color:var(--ink);overflow-x:hidden;-webkit-font-smoothing:antialiased;background:linear-gradient(180deg,#f7d9c6 115vh,#fbe7da 175vh,#fdf0e7)}
+body{font-family:var(--f-body);color:var(--ink);overflow-x:hidden;-webkit-font-smoothing:antialiased;background:linear-gradient(180deg,#f7d9c6 115vh,#fbe7da 175vh,#fdf0e7)}
 button{font:inherit;background:none;border:0;color:inherit}
-.ser{font-family:'Playfair Display',serif;font-weight:400}
+.ser{font-family:var(--f-head);font-weight:400}
 nav{position:fixed;z-index:70;top:0;left:0;right:0;height:74px;padding:0 clamp(20px,9.5vw,170px);display:flex;align-items:center;justify-content:space-between;color:rgba(255,255,255,.92);border-bottom:1px solid rgba(255,255,255,.28);transition:background .5s,color .5s,border-color .5s,backdrop-filter .5s}
 nav.s{background:rgba(247,217,198,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--ink);border-color:rgba(29,26,28,.08)}
 nav>div{display:flex;align-items:center}
@@ -23,7 +23,7 @@ svg.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;str
 .sl{position:absolute;inset:0;opacity:0}.sl.on{opacity:1}
 .ph{position:absolute;inset:0;background-size:cover;background-position:center}
 .tint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(70,48,60,.5),rgba(70,48,60,.14) 30%,transparent 52%),rgba(30,18,28,.12)}
-.t{position:absolute;font-family:Montserrat,Manrope,sans-serif;font-weight:700;letter-spacing:.01em;text-transform:uppercase;line-height:.95;white-space:nowrap;font-size:6.4vw;filter:drop-shadow(0 6px 26px rgba(50,25,35,.38));left:2.6vw;top:calc(74px + 3.2vh)}
+.t{position:absolute;font-family:var(--f-hero);font-weight:800;letter-spacing:.01em;text-transform:uppercase;line-height:.95;white-space:nowrap;font-size:6.4vw;filter:drop-shadow(0 6px 26px rgba(50,25,35,.38));left:2.6vw;top:calc(74px + 3.2vh)}
 .t.l3{font-size:8.6vw;left:7vw;top:calc(74px + 5vh);line-height:.95}
 .w{display:inline-block;overflow:hidden;padding-bottom:.08em;margin-right:.22em;vertical-align:top}
 .w i{display:inline-block;font-style:normal;transform:translateY(105%);transition:transform 1.15s var(--out) calc(var(--i)*90ms);color:#fff}

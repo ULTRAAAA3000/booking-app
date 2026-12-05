@@ -23,3 +23,6 @@
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
   Referrer-Policy: no-referrer
+
+/assets/fonts/*
+  Cache-Control: public, max-age=31536000, immutable

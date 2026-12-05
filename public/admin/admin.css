@@ -31,7 +31,13 @@ textarea.in{height:auto;min-height:100px;padding:10px 12px;resize:vertical}selec
 .ph .im{aspect-ratio:4/3;background:#efe2d9 center/cover}.ph .pb{padding:10px}.ph .pb .in{height:34px;font-size:13px;margin-bottom:8px}
 .dz{border:2px dashed #d9c6bb;border-radius:14px;padding:22px;text-align:center;color:var(--mu);margin-bottom:14px;transition:background .2s,border-color .2s}.dz.o{background:#fdf1e6;border-color:var(--ac)}
 .am{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.am label{display:flex;gap:8px;align-items:center;font-size:14px}.am input{width:17px;height:17px;accent-color:var(--ink)}
-.ov{position:fixed;inset:0;background:rgba(40,24,34,.45);display:grid;place-items:center;padding:18px;z-index:50;backdrop-filter:blur(3px)}.md{background:#fff;border-radius:20px;width:min(720px,100%);max-height:calc(100vh - 36px);overflow:auto;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.3)}
+.ov{position:fixed;inset:0;background:rgba(40,24,34,.45);display:grid;place-items:center;padding:18px;z-index:50;backdrop-filter:blur(3px)}.md{background:#fff;border-radius:20px;width:min(720px,100%);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.3)}
 .ck2{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #f4ebe5}.ck2 i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;color:#fff;background:var(--ok)}.ck2.no i{background:var(--bad)}.ck2 small{display:block;color:var(--lm)}
 .tst{position:fixed;left:50%;bottom:26px;transform:translate(-50%,30px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:22px;opacity:0;pointer-events:none;transition:all .35s;z-index:99}.tst.o{opacity:1;transform:translate(-50%,0)}.tst.bad{background:var(--bad)}
 @media(max-width:900px){.sh{grid-template-columns:1fr}.sb{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px}.sb .br{width:100%;padding:4px 8px 8px}.sb .lo{margin:0}.two{grid-template-columns:1fr}.fn .st{grid-template-columns:1fr}}
+@media(max-width:900px){
+.sb{position:sticky;top:0;z-index:30;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;align-items:center;gap:4px;scrollbar-width:none}.sb::-webkit-scrollbar{display:none} /* меню адмінки одним рядком, що гортається, замість трьох рядків */
+.sb .br{width:auto;flex:none;padding:2px 12px 2px 4px}.sb a,.sb .lo{flex:none;white-space:nowrap;padding:11px 13px}
+input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea{font-size:16px!important} /* без приближення на iPhone при фокусі */
+}
+

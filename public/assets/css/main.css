@@ -17,7 +17,7 @@ nav a{color:inherit;text-decoration:none}
 .pill i svg{stroke:#9a6f5d;fill:#9a6f5d;width:12px}
 nav.s .pill i svg{stroke:var(--pk);fill:var(--pk)}
 svg.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
-#top{position:relative;height:100vh;min-height:680px}
+#top{position:relative;height:100vh;min-height:680px}@supports(height:100dvh){#top{height:100dvh}}
 #hero{position:absolute;inset:0;overflow:hidden}
 #stack{position:absolute;inset:0}
 .sl{position:absolute;inset:0;opacity:0}.sl.on{opacity:1}
@@ -158,3 +158,16 @@ nav{padding:0 16px;height:64px}.logo{font-size:22px}nav>div:last-child>svg{displ
 }
 @keyframes cdn{0%{box-shadow:0 0 0 4px rgba(232,164,124,.95)}100%{box-shadow:0 0 0 0 rgba(232,164,124,0)}}
 .cd.nw{animation:cdn 2.8s ease-out}
+/* ===== телефон: зручність дотику й читабельність ===== */
+@media(max-width:860px){
+input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]),select,textarea{font-size:16px!important} /* iOS Safari наближає сторінку при фокусі в полі з шрифтом менше 16px */
+.cd .pr{font-size:12px;padding:5px 9px}.cd .hb{width:34px;height:34px}
+.hb::after,.dt::after{content:"";position:absolute;inset:-7px} .dt{position:relative} .dt::after{inset:-14px -4px} /* ширша зона дотику без зміни вигляду */
+.bc a{display:inline-block;padding:11px 0} a.logo{display:inline-block;padding:10px 0}
+}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%} /* без автозбільшення тексту при повороті телефона */
+button,a,input,select,summary,label{touch-action:manipulation} /* без затримки й подвійного дотику-зуму на кнопках */
+@media(max-width:860px){
+.fl{display:inline-block;padding:10px 0} .sa{min-height:40px}
+#cal .g{grid-template-columns:repeat(7,1fr);justify-items:center} /* дні календаря на всю ширину, а не притиснуті ліворуч */
+}

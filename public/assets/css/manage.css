@@ -6,5 +6,5 @@
 .mgc .brw a{color:var(--ink);text-decoration:underline;text-align:right}
 .mgb{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
 .mgb button,.mgb a{flex:1;min-width:150px;height:50px;border-radius:25px;font-weight:600;font-size:14.5px;border:1.4px solid var(--ink);display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);transition:transform .3s var(--out)}
-.mgb button:hover,.mgb a:hover{transform:scale(1.02)}.mgb .pr2{background:#000;color:#fff;border-color:#000}.mgb .dg{border-color:#d23b4d;color:#d23b4d}
+.mgb button:hover,.mgb a:hover{transform:scale(1.02)}.mgb .pr2{background:#000;color:#fff;border-color:#000}.mgb .dng{border-color:#d23b4d;color:#d23b4d}
 .mgn{font-size:13px!important;color:var(--lm)!important;margin:16px 0 0!important}

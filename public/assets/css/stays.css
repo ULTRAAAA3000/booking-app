@@ -20,3 +20,4 @@
 .mpn{font-size:14px;color:var(--mu);margin:12px 4px 0}
 .mkw{background:none;border:0}.mk{transform:translate(-50%,-50%);background:#000;color:#fff;font:600 12px var(--f-body);padding:5px 10px;border-radius:14px;white-space:nowrap;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.28)}
 .leaflet-popup-content{font-family:var(--f-body);font-size:13.5px;line-height:1.5}.leaflet-popup-content a{color:#000;text-decoration:underline;font-weight:600}
+.vw[hidden]{display:none}
